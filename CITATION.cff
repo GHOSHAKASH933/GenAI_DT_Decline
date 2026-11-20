@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this code or the results, please cite it as below."
+title: "When a digital twin should decline to answer: treatment-effect validity and calibrated abstention in generative digital twins"
+type: software
+authors:
+  - family-names: Ghosh
+    given-names: Akash
+    affiliation: "Centre for Artificial Intelligence and Machine Learning, Indian Statistical Institute, Kolkata"
+  - family-names: Dalui
+    given-names: Abhraneel
+repository-code: "https://github.com/GHOSHAKASH933/GenAI_DT_Decline"
+license: MIT
+keywords:
+  - digital twin
+  - causal inference
+  - treatment effect
+  - conformal prediction
+  - selective prediction
+  - insulin dosing
