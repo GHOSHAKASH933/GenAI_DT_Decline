@@ -30,5 +30,6 @@ analysis:        ## statistics and figures from results/*.json (no training)
 	$(PY) analysis/figures.py
 	$(PY) analysis/real_figure.py
 	$(PY) analysis/generality_report.py
+	$(PY) analysis/generality_tex.py
 
 .PHONY: test test-fast quick experiments generality real analysis

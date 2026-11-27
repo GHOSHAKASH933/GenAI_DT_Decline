@@ -42,7 +42,7 @@ Adding the safety features found in commercial pumps (an insulin-on-board limit 
 
 **New: does this generalise beyond the CVAE? (E6, simulation)**
 
-E6 runs six model families through the effect-recovery protocol of E1, on the same cohorts, splits, seeds and probe windows. Its CVAE, action-residual twin and MLP cells reproduce E1 (mean ratios within 0.01, seed-by-seed correlation 0.97 to 1.00). Share of the true insulin effect recovered, mean over 8 seeds with bootstrap 95% intervals:
+E6 runs six model families through the effect-recovery protocol of E1, on the same cohorts, splits, seeds and probe windows. Its CVAE, action-residual twin and MLP cells reproduce E1 (mean ratios within 0.04, seed-by-seed correlation 0.94 to 1.00; see `results/generality_tex.txt`). Share of the true insulin effect recovered, mean over 8 seeds with bootstrap 95% intervals:
 
 | Model | Observational records | Randomised doses | Titrated doses | Conformal coverage (observational) |
 |---|---|---|---|---|
