@@ -1,6 +1,6 @@
 # When a digital twin should decline to answer
 
-Code and results for the paper *When a Digital Twin Should Decline to Answer: Treatment-Effect Validity and Calibrated Abstention in Generative Digital Twins* (Akash Ghosh, Abhraneel Dalui).
+Code and results for the paper *When a Digital Twin Should Decline to Answer: Treatment-Effect Validity, Positivity and Calibrated Abstention in Generative Digital Twins* (Akash Ghosh).
 
 Generative models are often proposed as the engine of clinical digital twins. A twin that can sample many possible futures for a patient looks like a simulator, and it gets asked simulator questions: what happens if we give this dose? This repository tests whether a generative twin can answer that question, using insulin dosing in diabetes as the example.
 
@@ -201,9 +201,9 @@ If you use this code, please cite the paper and the dataset:
 
 ```bibtex
 @unpublished{ghosh2026decline,
-  title  = {When a Digital Twin Should Decline to Answer: Treatment-Effect Validity
-            and Calibrated Abstention in Generative Digital Twins},
-  author = {Ghosh, Akash and Dalui, Abhraneel},
+  title  = {When a Digital Twin Should Decline to Answer: Treatment-Effect Validity,
+            Positivity and Calibrated Abstention in Generative Digital Twins},
+  author = {Ghosh, Akash},
   note   = {Manuscript},
   year   = {2026}
 }
