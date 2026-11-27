@@ -9,7 +9,7 @@ E5  edge distillation            : latency / parameter cost
 """
 from __future__ import annotations
 
-import argparse, json, os, time
+import argparse, json, os, time, zlib
 import numpy as np
 import torch
 
@@ -153,7 +153,7 @@ def e3_e4(obs_twin, int_twin, Xtr_obs, Xtr_int, calib, test, seed, cfg):
         for name, (kind, model, gate, sup) in arms.items():
             per = []
             for rec in chosen:
-                sd = abs(hash((seed, rec["pid"], regime))) % (2 ** 32)
+                sd = zlib.crc32(repr((seed, rec["pid"], regime)).encode())  # stable across processes, unlike hash()
                 rng = np.random.default_rng(sd)
                 p = rec["params"]
                 if kind == "none":

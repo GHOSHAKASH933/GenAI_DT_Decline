@@ -16,7 +16,7 @@ from __future__ import annotations
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
-import argparse, json
+import argparse, json, zlib
 import numpy as np
 import torch
 
@@ -63,7 +63,7 @@ def run_seed(seed, cfg):
     for name, kw in arms.items():
         per = []
         for rec in te[:cfg["loop_patients"]]:
-            rng = np.random.default_rng(abs(hash((seed, rec["pid"], "rb"))) % (2**32))
+            rng = np.random.default_rng(zlib.crc32(repr((seed, rec["pid"], "rb")).encode()))
             ctrl = guarded_twin_controller(twin, rec["params"],
                                            n_samples=cfg["loop_samples"], **kw)
             trc = simulate_closed_loop(rec["params"], cfg["loop_days"], rng, ctrl,
