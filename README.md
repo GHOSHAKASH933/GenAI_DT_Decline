@@ -102,6 +102,14 @@ genai_dt/                 core package
   generality.py           E6: effect recovery and calibration for six model families
                           (CVAE, action-residual twin, MLP, Gaussian MLP, Transformer,
                           diffusion twin) under three data regimes
+  uva.py                  UVA/Padova 2008 model (equations of simglucose 0.2.11),
+                          fixed-step RK4; validate() compares it with simglucose
+  experiments_uva.py      the main study repeated on the 30 UVA/Padova patients
+  mechanism.py            KL-weight, latent-size, Gaussian-MLP and ensemble ablations,
+                          propensity weighting, gate-sensitivity sweep
+  extension.py            randomised-data mixing curve, dose ranking against true
+                          counterfactuals, alternative gates, latent diagnostics
+                          (--sim main | uva)
 realdata/
   shanghai.py             loader for the ShanghaiT1DM/T2DM Excel files
   real_experiments.py     forecasting, calibration, action support and learned
@@ -112,6 +120,11 @@ analysis/
   real_figure.py          real-data figure
   generality_report.py    E6 table (results/generality.md) and figure
   merge_runs.py           merges result files from parallel runs
+paper2/
+  figures_p2.py           UVA/Padova, mechanism and gate-sensitivity figures
+  figures_ext.py          mixing-curve and alternative-gate figures
+  ext_tables.py           LaTeX tables of the extension experiments
+  summarise.py            headline numbers of all simulation studies as Markdown
 tests/                    unit tests of the simulator, windowing, effect probe,
                           conformal and support gates, plus an end-to-end E6 run
 results/                  the result files behind the paper, and all figures
@@ -149,7 +162,19 @@ python -m genai_dt.support_analysis --seeds 8      # which doses the gate allows
 python -m genai_dt.robustness --seeds 8            # ungated twin + pump safeguards
 ```
 
-**3. Real patient data** (about 70 seconds per seed)
+**3. UVA/Padova replication, ablations and the second round of experiments**
+
+```bash
+python -m genai_dt.experiments_uva --seeds 8       # results/uva_results.json
+python -m genai_dt.mechanism --seeds 8             # results/mechanism.json
+python -m genai_dt.extension --sim main --seeds 0-7
+python -m genai_dt.extension --sim uva --seeds 0-7
+python -c "from genai_dt import uva; print(uva.validate())"   # port vs simglucose, mg/dL
+```
+
+The UVA/Padova port needs `simglucose==0.2.11` (in `requirements.txt`) for the patient parameters. On one adult over 24 hours with meals and boluses it differs from simglucose by at most 0.0006 mg/dL.
+
+**4. Real patient data** (about 70 seconds per seed)
 
 Download the ShanghaiT1DM and ShanghaiT2DM datasets from figshare (https://doi.org/10.6084/m9.figshare.c.6310860) and unzip them into `data/` so that you have `data/Shanghai_T1DM/` and `data/Shanghai_T2DM/`. Then:
 
@@ -157,28 +182,31 @@ Download the ShanghaiT1DM and ShanghaiT2DM datasets from figshare (https://doi.o
 python realdata/real_experiments.py --seeds 8
 ```
 
-**4. Does the failure generalise beyond the CVAE? (E6)**
+**5. Does the failure generalise beyond the CVAE? (E6)**
 
 ```bash
 make generality      # 8 seeds in 4 parallel processes, then merges them
 python analysis/generality_report.py
 ```
 
-**5. Statistics and figures**
+**6. Statistics and figures**
 
 ```bash
 python analysis/analyse.py          # prints every comparison reported in the paper
 python analysis/figures.py          # simulation figures -> results/figures/
 python analysis/real_figure.py      # real-data figure  -> results/figures/
+python paper2/figures_p2.py         # UVA/Padova, mechanism, sensitivity figures
+python paper2/figures_ext.py        # mixing curve and alternative gates
+python paper2/summarise.py          # headline numbers as Markdown
 ```
 
-The result files used in the paper are already in `results/`, so step 5 works without rerunning anything.
+The result files used in the paper are already in `results/`, so step 6 works without rerunning anything.
 
 **Tests**
 
 ```bash
 make test-fast       # unit tests, a few seconds
-make test            # adds a small end-to-end E6 run, one to two minutes
+make test            # adds short end-to-end runs of E6 and the extension experiments, about two minutes
 ```
 
 The same tests run on every push through GitHub Actions (`.github/workflows/ci.yml`).
@@ -189,11 +217,12 @@ The same tests run on every push through GitHub Actions (`.github/workflows/ci.y
 - **The true insulin effect is measured, not assumed.** `simulator.measure_sensitivity` runs each simulated patient with and without a unit dose under identical meals and noise, and therapy parameters are derived from that measurement.
 - **Dose randomisation matters.** `intervention.randomised_dose_policy` can draw the dose size independently of the patient's state (identifies the effect) or scale it to current glucose (looks safer, but doesn't). Both are reported.
 - **No underpowered significance tests.** With 8 seeds the smallest possible Wilcoxon p-value is 0.0078. `analysis/analyse.py` flags any comparison with too few seeds to reach significance.
+- **Closed-loop runs are seeded with `zlib.crc32`, not Python's `hash()`,** which is salted per process for strings. The stored results were produced before this change, so a rerun gives the same distributions but not identical per-patient noise.
 - **The real-data section can't test closed-loop control.** That would mean dosing real patients. It tests forecasting, calibration, action support and the direction of the learned insulin effect.
 
 ## Limitations
 
-The closed-loop experiments run on a simplified simulator, not the UVA/Padova model, and say nothing about clinical safety. The Shanghai records come from one city, include only 12 type 1 patients, record meals without carbohydrate amounts, and have no ground truth for the insulin effect. Federated averaging here has no formal privacy guarantee. The paper discusses each of these.
+The closed-loop experiments run on a simplified Bergman-type simulator and on an open-source port of the UVA/Padova 2008 model, not the FDA-accepted commercial simulator, and say nothing about clinical safety. The Shanghai records come from one city, include only 12 type 1 patients, record meals without carbohydrate amounts, and have no ground truth for the insulin effect. Federated averaging here has no formal privacy guarantee. The paper discusses each of these.
 
 ## Citation
 

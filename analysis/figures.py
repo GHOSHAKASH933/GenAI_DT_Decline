@@ -53,14 +53,14 @@ def _bars(ax, labels, means, los, his, colors, ylabel, hline=None, rot=25):
 def fig1_treatment_effect(runs):
     """The central result: recovery of the true dose-response."""
     combos = [
-        ("observational|cvae", "Observational\nCVAE", C["obs"]),
-        ("observational|ar_twin", "Observational\nAR-Twin", C["obs"]),
-        ("observational|point_mlp", "Observational\nMLP (point)", C["ref"]),
-        ("interventional_titrated|cvae", "Titrated\nCVAE", C["int_tit"]),
-        ("interventional_titrated|ar_twin", "Titrated\nAR-Twin", C["int_tit"]),
-        ("interventional_randomised|cvae", "Randomised\nCVAE", C["int_rand"]),
-        ("interventional_randomised|ar_twin", "Randomised\nAR-Twin", C["int_rand"]),
-        ("interventional_randomised|point_mlp", "Randomised\nMLP (point)", C["ref"]),
+        ("observational|cvae", "Obs. CVAE", C["obs"]),
+        ("observational|ar_twin", "Obs. AR-Twin", C["obs"]),
+        ("observational|point_mlp", "Obs. MLP", C["ref"]),
+        ("interventional_titrated|cvae", "Titr. CVAE", C["int_tit"]),
+        ("interventional_titrated|ar_twin", "Titr. AR-Twin", C["int_tit"]),
+        ("interventional_randomised|cvae", "Rand. CVAE", C["int_rand"]),
+        ("interventional_randomised|ar_twin", "Rand. AR-Twin", C["int_rand"]),
+        ("interventional_randomised|point_mlp", "Rand. MLP", C["ref"]),
     ]
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.1, 2.7),
                                    gridspec_kw=dict(width_ratios=[1.45, 1]))
@@ -91,7 +91,7 @@ def fig1_treatment_effect(runs):
     _bars(ax2, lbl, ms, ls, hs, [C["obs"], C["int_rand"], C["int_rand"], C["ref"]],
           "mg dL$^{-1}$ per unit", rot=0)
     ax2.axhline(true_s, color=C["ok"], lw=1.0)
-    ax2.text(0.98, true_s, " true", color=C["ok"], va="bottom", ha="right",
+    ax2.text(0.02, true_s, "true value", color=C["ok"], va="bottom", ha="left",
              fontsize=6.5, transform=ax2.get_yaxis_transform())
     ax2.set_title("(b) Absolute sensitivity", loc="left", fontsize=8.5)
     fig.savefig(f"{FIG}/fig1_treatment_effect.pdf")

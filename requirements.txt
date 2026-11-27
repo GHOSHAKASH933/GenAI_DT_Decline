@@ -6,3 +6,5 @@ matplotlib
 pandas
 openpyxl
 xlrd
+simglucose==0.2.11
+pytest

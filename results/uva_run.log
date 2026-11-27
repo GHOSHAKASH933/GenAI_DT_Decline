@@ -1,0 +1,10 @@
+UVA/Padova replication; config {'patients_per_site': 10, 'n_days': 10, 'epochs': 30, 'rounds': 8, 'local_epochs': 3, 'pers_epochs': 5, 'alpha': 0.1, 'loop_patients': 6, 'loop_days': 5, 'loop_samples': 24, 'probe_n': 500, 'knn_k': 50, 'min_support': 0.05}
+  seed 0 done in 160s
+  seed 1 done in 553s
+  seed 2 done in 1384s
+  seed 3 done in 1920s
+  seed 4 done in 165s
+  seed 5 done in 159s
+  seed 6 done in 172s
+  seed 7 done in 166s
+wrote /home/claude/results/uva_results.json

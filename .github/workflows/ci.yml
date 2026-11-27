@@ -13,6 +13,6 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install numpy scipy scikit-learn pandas openpyxl xlrd matplotlib pytest
+          pip install numpy scipy scikit-learn pandas openpyxl xlrd matplotlib simglucose==0.2.11 pytest
       - name: Test
         run: python -m pytest -q
