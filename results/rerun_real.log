@@ -1,0 +1,10 @@
+loaded 125 records; config {'epochs': 25, 'alpha': 0.1, 'stride': 2, 'knn_k': 50, 'min_support': 0.05, 'probe_n': 1500}
+  seed 0 done in 405s
+  seed 1 done in 344s
+  seed 2 done in 358s
+  seed 3 done in 345s
+  seed 4 done in 357s
+  seed 5 done in 408s
+  seed 6 done in 393s
+  seed 7 done in 446s
+wrote results/rerun/real_results.json

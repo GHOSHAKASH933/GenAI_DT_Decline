@@ -1,0 +1,20 @@
+config: {'patients_per_site': 12, 'n_days': 10, 'epochs': 30, 'diff_epochs': 40, 'alpha': 0.1, 'probe_n': 500, 'slope_samples': 32}  models: ('cvae', 'ar_twin', 'point_mlp', 'gauss_mlp', 'transformer', 'diffusion')
+  seed 0 observational              cvae         ratio=  0.12 rmse= 25.0 cov=0.913 (118.3s)
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "C:\Users\ghosh\repos\GenAI_DT_Decline\genai_dt\generality.py", line 304, in <module>
+    main()
+    ~~~~^^
+  File "C:\Users\ghosh\repos\GenAI_DT_Decline\genai_dt\generality.py", line 297, in main
+    runs.append(run_seed(s, cfg, models))
+                ~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\ghosh\repos\GenAI_DT_Decline\genai_dt\generality.py", line 257, in run_seed
+    sl = effect_slope(m, probe, n_samples=cfg["slope_samples"])
+  File "C:\Users\ghosh\repos\GenAI_DT_Decline\genai_dt\generality.py", line 217, in effect_slope
+    s = model.sample(torch.as_tensor(Xd), n_samples=n_samples, include_obs_noise=False)
+  File "C:\Users\ghosh\repos\GenAI_DT_Decline\.venv\Lib\site-packages\torch\utils\_contextlib.py", line 158, in no_grad
+    return func(*args, **kwargs)
+  File "C:\Users\ghosh\repos\GenAI_DT_Decline\genai_dt\models.py", line 140, in sample
+    xr = x.unsqueeze(0).expand(n_samples, B, x.shape[-1]).reshape(-1, x.shape[-1])
+RuntimeError: [enforce fail at alloc_cpu.cpp:117] data. DefaultCPUAllocator: not enough memory: you tried to allocate 7680000 bytes.

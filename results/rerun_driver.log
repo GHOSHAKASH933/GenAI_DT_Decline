@@ -1,0 +1,24 @@
+[00:31:30] phase A start
+[01:35:08] restart of crashed jobs: start (two at a time)
+[01:37:26] coordinator: second batch, at most 4 rerun processes at once
+[02:57:32] restart: exp_4 and ext_main_0-3 finished
+[04:04:02] coordinator: waiting for all rerun jobs (this session and the HBN-EEG session)
+[05:08:50] restart: mechanism finished
+wrote results/rerun/results.json: seeds [0, 1, 2, 3, 4, 5, 6, 7]
+wrote results/rerun/extension_main.json: seeds [0, 1, 2, 3, 4, 5, 6, 7]
+[05:08:52] restart of crashed jobs: done
+[09:37:23] tail: checking seed counts and redoing anything short
+[09:37:34] redo generality_0.json (0 of 2 seeds)
+wrote results/rerun/results.json: seeds [0, 1, 2, 3, 4, 5, 6, 7]
+wrote results/rerun/extension_main.json: seeds [0, 1, 2, 3, 4, 5, 6, 7]
+wrote results/rerun/extension_uva.json: seeds [0, 1, 2, 3, 4, 5, 6, 7]
+wrote results/rerun/generality.json: seeds [0, 1, 2, 3, 4, 5, 6, 7]
+[10:37:35] results: 8 seeds
+[10:37:35] uva_results: 8 seeds
+[10:37:36] mechanism: 8 seeds
+[10:37:36] extension_main: 8 seeds
+[10:37:37] extension_uva: 8 seeds
+[10:37:37] support: 8 seeds
+[10:37:37] robustness: 8 seeds
+[10:37:38] generality: 8 seeds
+[10:37:38] real_results: 8 seeds

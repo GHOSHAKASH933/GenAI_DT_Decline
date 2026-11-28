@@ -16,29 +16,29 @@ All intervals are bootstrap 95% intervals over 8 seeds.
 
 | Model and training data | Share of the true insulin effect recovered |
 |---|---|
-| CVAE twin, observational records | 0.14 (0.09 to 0.17) |
-| CVAE twin, randomised doses | 0.44 (0.39 to 0.50) |
+| CVAE twin, observational records | 0.14 (0.09 to 0.18) |
+| CVAE twin, randomised doses | 0.45 (0.39 to 0.50) |
 | Deterministic MLP, randomised doses | 1.91 (1.80 to 2.03) |
 
 The simulated patients lose 11.5 mg/dL of glucose per unit of insulin on average. The observational twin believes it is closer to 1.5. Its conformal intervals still reach 0.888 coverage against a 0.90 target, so calibration alone gives no warning.
 
 | Controller (5 simulated days, matched physiology) | Time below 70 mg/dL (%) | Time in range (%) | Correction insulin (U) |
 |---|---|---|---|
-| No corrections | 3.9 | 92.0 | 0.0 |
-| PID controller | 7.4 | 91.1 | 15.5 |
-| Twin, no gate | 37.0 | 62.1 | 85.8 |
-| Twin, conformal gate only | 40.0 | 59.2 | 94.4 |
-| Twin, conformal + action-support gate | 6.2 | 91.6 | 8.3 |
-| Action-residual twin (randomised data), both gates | 4.4 | 92.4 | 3.0 |
+| No corrections | 4.0 | 92.2 | 0.0 |
+| PID controller | 7.3 | 91.2 | 15.4 |
+| Twin, no gate | 37.5 | 61.8 | 86.6 |
+| Twin, conformal gate only | 40.1 | 59.1 | 94.4 |
+| Twin, conformal + action-support gate | 6.8 | 91.4 | 9.1 |
+| Action-residual twin (randomised data), both gates | 4.3 | 92.7 | 2.9 |
 
-Adding the safety features found in commercial pumps (an insulin-on-board limit and a predictive low-glucose suspend) to the ungated twin brings time below range down from 37.3% to 21.2%. That still leaves it well short of the gated twin. Bounding the dose doesn't help when the twin's idea of what insulin does is wrong.
+Adding the safety features found in commercial pumps (an insulin-on-board limit and a predictive low-glucose suspend) to the ungated twin brings time below range down from 37.6% to 21.9%. That still leaves it well short of the gated twin. Bounding the dose doesn't help when the twin's idea of what insulin does is wrong.
 
 **Real patient data (ShanghaiT1DM / ShanghaiT2DM, 112 patients)**
 
 - Forecasting: ridge regression (27.7 mg/dL RMSE over two hours) and an MLP (27.1) beat both generative twins (about 33).
-- The raw records associate each unit of insulin with glucose 2.4 mg/dL *higher* two hours later, because insulin is given when glucose is about to rise. Models trained on these records pick up the confounding: the MLP and the CVAE learn the wrong sign in all 8 splits. The action-residual twin, whose effect term can't go negative, gets the right sign in 6 of 8, but the effect it learns is tiny.
+- The raw records associate each unit of insulin with glucose 2.4 mg/dL *higher* two hours later, because insulin is given when glucose is about to rise. Models trained on these records pick up the confounding: the MLP and the CVAE learn the wrong sign in all 8 splits. The action-residual twin, whose effect term can't go negative, gets the right sign in 8 of 8, but the effect it learns is tiny.
 - A 2-unit dose passes the action-support test in only 4.7% of situations, so a gated twin would decline most dosing questions on this data.
-- Pooled conformal coverage looks fine overall (0.888), but type 1 patients are covered at only 0.775. Calibrating each diabetes type separately brings them to 0.865.
+- Pooled conformal coverage looks fine overall (0.887), but type 1 patients are covered at only 0.776. Calibrating each diabetes type separately brings them to 0.867.
 
 **New: does this generalise beyond the CVAE? (E6, simulation)**
 
@@ -217,7 +217,7 @@ The same tests run on every push through GitHub Actions (`.github/workflows/ci.y
 - **The true insulin effect is measured, not assumed.** `simulator.measure_sensitivity` runs each simulated patient with and without a unit dose under identical meals and noise, and therapy parameters are derived from that measurement.
 - **Dose randomisation matters.** `intervention.randomised_dose_policy` can draw the dose size independently of the patient's state (identifies the effect) or scale it to current glucose (looks safer, but doesn't). Both are reported.
 - **No underpowered significance tests.** With 8 seeds the smallest possible Wilcoxon p-value is 0.0078. `analysis/analyse.py` flags any comparison with too few seeds to reach significance.
-- **Closed-loop runs are seeded with `zlib.crc32`, not Python's `hash()`,** which is salted per process for strings. All stored results in `results/` were regenerated with this seeding (8 seeds each), so a rerun should match them up to small floating-point differences between machines and library versions.
+- **Closed-loop runs are seeded with `zlib.crc32`, not Python's `hash()`,** which is salted per process for strings. All stored results in `results/` were regenerated with this seeding (8 seeds each), so a rerun should match them up to small floating-point differences between machines and library versions. The logs of that run are `results/rerun_*.log`, with `rerun_driver.log` listing the seed count of every result file. A few jobs ran out of memory while many ran in parallel and were rerun on their own; `rerun_gen_0.log` still shows the first, failed attempt.
 - **The real-data section can't test closed-loop control.** That would mean dosing real patients. It tests forecasting, calibration, action support and the direction of the learned insulin effect.
 
 ## Limitations

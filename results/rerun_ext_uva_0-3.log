@@ -1,0 +1,6 @@
+extension on uva; config {'patients_per_site': 10, 'n_days': 10, 'epochs': 30, 'probe_n': 500, 'fractions': (0.0, 0.02, 0.05, 0.1, 0.25, 0.5, 1.0), 'kinds': ('cvae', 'ar_twin', 'gauss_mlp'), 'ensemble': 5, 'query_days': 1, 'queries_per_patient': 12, 'big_err': 30.0, 'loop_patients': 6, 'loop_days': 3, 'loop_samples': 24}
+  seed 0 done in 790s
+  seed 1 done in 806s
+  seed 2 done in 698s
+  seed 3 done in 811s
+wrote results/rerun/ext_uva_0-3.json
