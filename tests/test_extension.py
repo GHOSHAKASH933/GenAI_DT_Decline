@@ -100,3 +100,13 @@ def test_extension_quick_end_to_end(tmp_path):
     for key in ("mixing", "latent", "gates", "reference"):
         assert key in out
     assert set(out["gates"]["loop"]) >= {"ungated", "conformal_only", "conformal+knn_support", "pid"}
+
+
+@pytest.mark.slow
+def test_loop_all_runs_every_test_patient():
+    from genai_dt import loop_all, experiments
+    out = loop_all.run_seed(0, experiments.CFG_QUICK)
+    assert out["n_test"] == len(out["test_sites"])
+    for regime in ("matched", "shifted"):
+        for arm in out["loop"][regime].values():
+            assert len(arm) == out["n_test"]

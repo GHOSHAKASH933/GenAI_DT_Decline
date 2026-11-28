@@ -40,6 +40,19 @@ Adding the safety features found in commercial pumps (an insulin-on-board limit 
 - A 2-unit dose passes the action-support test in only 4.7% of situations, so a gated twin would decline most dosing questions on this data.
 - Pooled conformal coverage looks fine overall (0.887), but type 1 patients are covered at only 0.776. Calibrating each diabetes type separately brings them to 0.867.
 
+**New: does the closed loop hold on every site?**
+
+The main closed-loop tables use the first 10 of the 18 test patients in each seed, who come from 4 of the 6 sites. `genai_dt/loop_all.py` reruns the closed loop on all 18 (`results/loop_all.json`, summary in `results/loop_all_report.json`, logs `results/rerun_loop_all_*.log`). Time below 70 mg/dL, mean over 8 seeds:
+
+| Controller | All 18 patients | The 8 patients left out before | Left out, with unseen exercise |
+|---|---|---|---|
+| PID | 8.4% | 9.8% | 15.1% |
+| Twin, no gate | 38.2% | 39.2% | 43.0% |
+| Twin, both gates | 7.0% | 7.8% | 12.5% |
+| AR-Twin, both gates | 3.8% | 3.1% | 7.8% |
+
+The gated twin is below the ungated twin and PID in 8 of 8 seeds, on all patients and on those left out. On the first 10 patients the first arms reproduce the stored runs exactly; later twin arms differ by sampling noise only (mean shift at most 1.1 percentage points), because the twin's random stream advances further when more patients are simulated.
+
 **New: does this generalise beyond the CVAE? (E6, simulation)**
 
 E6 runs six model families through the effect-recovery protocol of E1, on the same cohorts, splits, seeds and probe windows. Its CVAE, action-residual twin and MLP cells reproduce E1 (mean ratios within 0.04, seed-by-seed correlation 0.97 to 1.00; see `results/generality_tex.txt`). Share of the true insulin effect recovered, mean over 8 seeds with bootstrap 95% intervals:
@@ -99,6 +112,7 @@ genai_dt/                 core package
                           calibration, closed loop, edge distillation)
   support_analysis.py     which doses the support gate allows, by training data
   robustness.py           ungated twin with standard pump safeguards
+  loop_all.py             closed loop on all 18 test patients (every site)
   generality.py           E6: effect recovery and calibration for six model families
                           (CVAE, action-residual twin, MLP, Gaussian MLP, Transformer,
                           diffusion twin) under three data regimes
@@ -160,6 +174,8 @@ python -m genai_dt.experiments --quick --seeds 1 --out results/quick.json
 ```bash
 python -m genai_dt.support_analysis --seeds 8      # which doses the gate allows
 python -m genai_dt.robustness --seeds 8            # ungated twin + pump safeguards
+python -m genai_dt.loop_all --seeds 8              # closed loop on every test patient
+python analysis/loop_all_report.py results/loop_all.json results/results.json
 ```
 
 **3. UVA/Padova replication, ablations and the second round of experiments**
