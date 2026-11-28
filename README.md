@@ -42,7 +42,7 @@ Adding the safety features found in commercial pumps (an insulin-on-board limit 
 
 **New: does this generalise beyond the CVAE? (E6, simulation)**
 
-E6 runs six model families through the effect-recovery protocol of E1, on the same cohorts, splits, seeds and probe windows. Its CVAE, action-residual twin and MLP cells reproduce E1 (mean ratios within 0.04, seed-by-seed correlation 0.94 to 1.00; see `results/generality_tex.txt`). Share of the true insulin effect recovered, mean over 8 seeds with bootstrap 95% intervals:
+E6 runs six model families through the effect-recovery protocol of E1, on the same cohorts, splits, seeds and probe windows. Its CVAE, action-residual twin and MLP cells reproduce E1 (mean ratios within 0.04, seed-by-seed correlation 0.97 to 1.00; see `results/generality_tex.txt`). Share of the true insulin effect recovered, mean over 8 seeds with bootstrap 95% intervals:
 
 | Model | Observational records | Randomised doses | Titrated doses | Conformal coverage (observational) |
 |---|---|---|---|---|
@@ -217,7 +217,7 @@ The same tests run on every push through GitHub Actions (`.github/workflows/ci.y
 - **The true insulin effect is measured, not assumed.** `simulator.measure_sensitivity` runs each simulated patient with and without a unit dose under identical meals and noise, and therapy parameters are derived from that measurement.
 - **Dose randomisation matters.** `intervention.randomised_dose_policy` can draw the dose size independently of the patient's state (identifies the effect) or scale it to current glucose (looks safer, but doesn't). Both are reported.
 - **No underpowered significance tests.** With 8 seeds the smallest possible Wilcoxon p-value is 0.0078. `analysis/analyse.py` flags any comparison with too few seeds to reach significance.
-- **Closed-loop runs are seeded with `zlib.crc32`, not Python's `hash()`,** which is salted per process for strings. The stored results were produced before this change, so a rerun gives the same distributions but not identical per-patient noise.
+- **Closed-loop runs are seeded with `zlib.crc32`, not Python's `hash()`,** which is salted per process for strings. All stored results in `results/` were regenerated with this seeding (8 seeds each), so a rerun should match them up to small floating-point differences between machines and library versions.
 - **The real-data section can't test closed-loop control.** That would mean dosing real patients. It tests forecasting, calibration, action support and the direction of the learned insulin effect.
 
 ## Limitations

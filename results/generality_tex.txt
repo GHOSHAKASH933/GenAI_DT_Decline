@@ -20,12 +20,12 @@ latent-free on explored doses: 1.39 to 2.25
 largest mean share of wrong-sign windows: 0.064 at ('observational', 'point_mlp')
 
 % ---- Reproduction of E1 cells (same cohorts, splits and seeds)
-observational                cvae       E6 0.138  E1 0.136  |diff| 0.002  Pearson 0.98  Spearman 1.00
-observational                ar_twin    E6 0.193  E1 0.200  |diff| 0.007  Pearson 0.99  Spearman 0.98
+observational                cvae       E6 0.138  E1 0.139  |diff| 0.000  Pearson 0.99  Spearman 0.98
+observational                ar_twin    E6 0.193  E1 0.198  |diff| 0.005  Pearson 1.00  Spearman 0.98
 observational                point_mlp  E6 1.012  E1 1.035  |diff| 0.024  Pearson 1.00  Spearman 1.00
-interventional_randomised    cvae       E6 0.446  E1 0.443  |diff| 0.003  Pearson 0.97  Spearman 0.98
-interventional_randomised    ar_twin    E6 0.416  E1 0.423  |diff| 0.007  Pearson 0.98  Spearman 0.95
+interventional_randomised    cvae       E6 0.446  E1 0.445  |diff| 0.001  Pearson 0.97  Spearman 0.98
+interventional_randomised    ar_twin    E6 0.416  E1 0.419  |diff| 0.004  Pearson 0.99  Spearman 0.95
 interventional_randomised    point_mlp  E6 1.906  E1 1.914  |diff| 0.008  Pearson 1.00  Spearman 1.00
-interventional_titrated      cvae       E6 0.235  E1 0.237  |diff| 0.002  Pearson 0.94  Spearman 0.81
-interventional_titrated      ar_twin    E6 0.385  E1 0.395  |diff| 0.010  Pearson 0.97  Spearman 0.81
+interventional_titrated      cvae       E6 0.235  E1 0.236  |diff| 0.000  Pearson 0.97  Spearman 0.81
+interventional_titrated      ar_twin    E6 0.385  E1 0.394  |diff| 0.010  Pearson 0.98  Spearman 0.88
 interventional_titrated      point_mlp  E6 1.439  E1 1.473  |diff| 0.034  Pearson 1.00  Spearman 1.00
