@@ -213,12 +213,13 @@ QUICK = dict(CFG, patients_per_site=5, n_days=4, epochs=3, probe_n=100, betas=(0
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=8)
+    ap.add_argument("--start", type=int, default=0, help="first seed; lets a run be split across processes")
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--out", default=str(ROOT / "results" / "mechanism.json"))
     a = ap.parse_args()
     cfg = QUICK if a.quick else CFG
     runs = []
-    for s in range(a.seeds):
+    for s in range(a.start, a.start + a.seeds):
         runs.append(run_seed(s, cfg))
         json.dump(dict(config={k: list(v) if isinstance(v, tuple) else v for k, v in cfg.items()}, runs=runs),
                   open(a.out, "w"), indent=2)

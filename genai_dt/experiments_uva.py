@@ -28,13 +28,14 @@ QUICK = dict(E.CFG_QUICK, patients_per_site=5, n_days=3, loop_patients=2)
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=8)
+    ap.add_argument("--start", type=int, default=0, help="first seed; lets a run be split across processes")
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--out", default=str(ROOT / "results" / "uva_results.json"))
     a = ap.parse_args()
     cfg = QUICK if a.quick else CFG
     print("UVA/Padova replication; config", cfg, flush=True)
     runs = []
-    for s in range(a.seeds):
+    for s in range(a.start, a.start + a.seeds):
         runs.append(E.run_seed(s, cfg))
         json.dump(dict(config=cfg, simulator="UVA/Padova (simglucose v0.2.11)", runs=runs),
                   open(a.out, "w"), indent=2)

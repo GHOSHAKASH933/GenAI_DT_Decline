@@ -9,3 +9,4 @@ data/*
 *.log
 !results/*.log
 paper/
+results/rerun/
