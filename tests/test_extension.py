@@ -110,3 +110,17 @@ def test_loop_all_runs_every_test_patient():
     for regime in ("matched", "shifted"):
         for arm in out["loop"][regime].values():
             assert len(arm) == out["n_test"]
+
+
+@pytest.mark.slow
+def test_generality_on_uva_reports_every_model():
+    from genai_dt import generality as G, intervention as I
+    saved = (G.build_cohort, I.simulate_closed_loop)
+    try:
+        from genai_dt import generality_uva as GU   # swaps the simulator on import
+        GU.G.build_cohort, I.simulate_closed_loop = GU.uva.build_cohort, GU.uva.simulate_closed_loop
+        out = G.run_seed(0, GU.QUICK, ("cvae", "point_mlp"))
+    finally:
+        G.build_cohort, I.simulate_closed_loop = saved   # leave the main simulator in place for other tests
+    assert {"observational|cvae", "interventional_randomised|point_mlp"} <= set(out["e6"])
+    assert all(np.isfinite(r["ratio"]) for r in out["e6"].values())

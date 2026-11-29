@@ -14,6 +14,17 @@ observational, point_mlp > cvae in 8/8 seeds; Wilcoxon p=0.0078, Holm 0.0312, d_
 observational, gauss_mlp > cvae in 8/8 seeds; Wilcoxon p=0.0078, Holm 0.0312, d_z=2.56
 observational, transformer > cvae in 8/8 seeds; Wilcoxon p=0.0078, Holm 0.0312, d_z=2.50
 observational, diffusion > cvae in 8/8 seeds; Wilcoxon p=0.0078, Holm 0.0312, d_z=4.02
+interventional_randomised, point_mlp > cvae in 8/8 seeds; Wilcoxon p=0.0078
+interventional_randomised, gauss_mlp > cvae in 8/8 seeds; Wilcoxon p=0.0078
+interventional_randomised, transformer > cvae in 8/8 seeds; Wilcoxon p=0.0078
+interventional_randomised, diffusion > cvae in 8/8 seeds; Wilcoxon p=0.0078
+interventional_titrated, point_mlp > cvae in 8/8 seeds; Wilcoxon p=0.0078
+interventional_titrated, gauss_mlp > cvae in 8/8 seeds; Wilcoxon p=0.0078
+interventional_titrated, transformer > cvae in 8/8 seeds; Wilcoxon p=0.0078
+interventional_titrated, diffusion > cvae in 8/8 seeds; Wilcoxon p=0.0078
+observational: latent-free 0.87 to 1.36; every latent-free model above both latent twins in at least 8/8 seeds
+interventional_randomised: latent-free 1.79 to 2.06; every latent-free model above both latent twins in at least 8/8 seeds
+interventional_titrated: latent-free 1.39 to 2.25; every latent-free model above both latent twins in at least 8/8 seeds
 coverage range over all models x regimes: 0.872 to 0.898
 ratio range over all models x regimes: 0.14 to 2.25
 latent-free on explored doses: 1.39 to 2.25

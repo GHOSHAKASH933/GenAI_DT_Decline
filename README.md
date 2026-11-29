@@ -72,6 +72,8 @@ What this shows, and what it changes:
 - Latent-free models fitted to explored doses over-estimate the effect, by 1.4 to 2.3 times. The paper already reported this for the MLP, and E6 shows it for the Gaussian MLP, Transformer and diffusion twin as well. A twin that over-estimates insulin's effect would under-dose in closed loop, the opposite error from the CVAE's.
 - The paper's central claim holds for every family. Split-conformal coverage stays between 0.87 and 0.90 whether the model is seven times too small or twice too large on the insulin effect (full table, including coverage under each training regime, in `results/generality.md`). Calibration does not detect a wrong treatment effect in either direction.
 
+**E6 on UVA/Padova** (`genai_dt/generality_uva.py`, `results/generality_uva.json`, `results/generality_uva.md`, `results/generality_uva_tex.txt`). The same six families, recipes and probe windows on the 30 UVA/Padova patients (true effect 22.5 mg/dL per unit). The retrained CVAE, action-residual twin and MLP reproduce the earlier UVA/Padova run to within 0.004. With randomised or titrated doses every latent-free model again recovers more than the CVAE (8 of 8 seeds each): 0.34 to 0.56 on randomised doses against 0.10. But nothing overshoots (largest 0.59), and from routine-care records every family learns little (0.07 to 0.31; the Gaussian MLP and Transformer are not reliably above the CVAE). Coverage stays between 0.887 and 0.927.
+
 E6 runs in simulation only. Whether the latent-free models' gains in effect recovery survive on the Shanghai records, where the raw association has the wrong sign, has not been tested yet.
 
 <p align="center">
@@ -116,6 +118,7 @@ genai_dt/                 core package
   generality.py           E6: effect recovery and calibration for six model families
                           (CVAE, action-residual twin, MLP, Gaussian MLP, Transformer,
                           diffusion twin) under three data regimes
+  generality_uva.py       E6 on the UVA/Padova simulator
   uva.py                  UVA/Padova 2008 model (equations of simglucose 0.2.11),
                           fixed-step RK4; validate() compares it with simglucose
   experiments_uva.py      the main study repeated on the 30 UVA/Padova patients
@@ -203,6 +206,9 @@ python realdata/real_experiments.py --seeds 8
 ```bash
 make generality      # 8 seeds in 4 parallel processes, then merges them
 python analysis/generality_report.py
+python -m genai_dt.generality_uva --out results/generality_uva.json   # same on UVA/Padova
+python analysis/generality_report.py results/generality_uva.json
+python analysis/generality_tex.py results/generality_uva.json results/uva_results.json
 ```
 
 **6. Statistics and figures**

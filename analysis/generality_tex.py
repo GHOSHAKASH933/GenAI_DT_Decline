@@ -1,9 +1,10 @@
 """E6 numbers for the manuscript: LaTeX table and the statistics quoted in the text.
 
 Reads results/generality.json (E6) and results/results.json (E1) and writes
-results/generality_tex.txt. Nothing here trains a model.
+results/generality_tex.txt. Nothing here trains a model. For the UVA/Padova run:
 
     python analysis/generality_tex.py
+    python analysis/generality_tex.py results/generality_uva.json results/uva_results.json
 """
 from pathlib import Path
 import json, sys
@@ -14,8 +15,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "analysis"))
 from analyse import boot_ci
 
-G = json.load(open(ROOT / "results" / "generality.json"))["runs"]
-E1 = {r["seed"]: r["e1"] for r in json.load(open(ROOT / "results" / "results.json"))["runs"]}
+G_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "results" / "generality.json"
+E1_PATH = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "results" / "results.json"
+G = json.load(open(G_PATH))["runs"]
+E1 = {r["seed"]: r["e1"] for r in json.load(open(E1_PATH))["runs"]}
 MODELS = [("cvae", "CVAE twin"), ("ar_twin", "Action-residual twin"), ("point_mlp", "Deterministic MLP"),
           ("gauss_mlp", "Gaussian MLP"), ("transformer", "Transformer, Gaussian head"),
           ("diffusion", "Diffusion twin")]
@@ -67,6 +70,16 @@ for m in LATENT_FREE:
 for (m, n, p, dz), ph in zip(rows, holm(np.array(ps))):
     out.append(f"observational, {m} > cvae in {n}/{len(G)} seeds; Wilcoxon p={p:.4f}, Holm {ph:.4f}, d_z={dz:.2f}")
 
+for d, _ in DATA[1:]:
+    cv = v(d, "cvae")
+    for m in LATENT_FREE:
+        x = v(d, m)
+        out.append(f"{d}, {m} > cvae in {int((x > cv).sum())}/{len(G)} seeds; Wilcoxon p={wilcoxon(x, cv).pvalue:.4f}")
+for d, _ in DATA:
+    lo = min(np.nanmean(v(d, m)) for m in LATENT_FREE); hi = max(np.nanmean(v(d, m)) for m in LATENT_FREE)
+    above = min(int((v(d, m) > np.maximum(v(d, "cvae"), v(d, "ar_twin"))).sum()) for m in LATENT_FREE)
+    out.append(f"{d}: latent-free {lo:.2f} to {hi:.2f}; every latent-free model above both latent twins in at least {above}/{len(G)} seeds")
+
 cov = {(d, m): np.nanmean(v(d, m, "conformal_coverage")) for d, _ in DATA for m, _ in MODELS if m != "point_mlp"}
 cov = {k: c for k, c in cov.items() if np.isfinite(c)}
 out.append(f"coverage range over all models x regimes: {min(cov.values()):.3f} to {max(cov.values()):.3f}")
@@ -86,5 +99,5 @@ for d, _ in DATA:
                    f"Pearson {np.corrcoef(a, b)[0, 1]:.2f}  Spearman {spearmanr(a, b).statistic:.2f}")
 
 text = "\n".join(out) + "\n"
-(ROOT / "results" / "generality_tex.txt").write_text(text, encoding="utf-8")
+(G_PATH.parent / f"{G_PATH.stem}_tex.txt").write_text(text, encoding="utf-8")
 print(text)
