@@ -74,7 +74,7 @@ What this shows, and what it changes:
 
 **E6 on UVA/Padova** (`genai_dt/generality_uva.py`, `results/generality_uva.json`, `results/generality_uva.md`, `results/generality_uva_tex.txt`). The same six families, recipes and probe windows on the 30 UVA/Padova patients (true effect 22.5 mg/dL per unit). The retrained CVAE, action-residual twin and MLP reproduce the earlier UVA/Padova run to within 0.004. With randomised or titrated doses every latent-free model again recovers more than the CVAE (8 of 8 seeds each): 0.34 to 0.56 on randomised doses against 0.10. But nothing overshoots (largest 0.59), and from routine-care records every family learns little (0.07 to 0.31; the Gaussian MLP and Transformer are not reliably above the CVAE). Coverage stays between 0.887 and 0.927.
 
-E6 runs in simulation only. Whether the latent-free models' gains in effect recovery survive on the Shanghai records, where the raw association has the wrong sign, has not been tested yet.
+**E6 on the real records (R5)** (`realdata/real_generality.py`, `results/real_generality.json`, `results/real_generality_tex.txt`). The same six families on the Shanghai records, with the splits and probe windows of the other real-data analyses. The retrained CVAE, action-residual twin and MLP reproduce `results/real_results.json` to within 0.07 mg/dL per IU. The latent-free models' gains do not survive confounded records. The Gaussian MLP (-3.54), Transformer (-2.62) and diffusion twin (-2.44 mg/dL per IU) all learn that insulin raises glucose, in 8 of 8 splits, as the MLP (-4.03) does, while the CVAE learns -0.41 and only the action-residual twin, whose effect term cannot be negative, gets the expected sign (0.09). The latent-free models forecast better (RMSE 27.2 to 27.6 against 32.9 mg/dL) and are as well calibrated (coverage 0.878 to 0.895), so neither metric reveals the wrong sign.
 
 <p align="center">
   <img src="results/figures/fig7_generality.png" width="85%"><br>
@@ -131,6 +131,7 @@ realdata/
   shanghai.py             loader for the ShanghaiT1DM/T2DM Excel files
   real_experiments.py     forecasting, calibration, action support and learned
                           insulin effect on real records
+  real_generality.py      the six model families of E6 on the real records (R5)
 analysis/
   analyse.py              statistics (Wilcoxon, Holm, bootstrap CIs, power check)
   figures.py              simulation figures
@@ -199,6 +200,8 @@ Download the ShanghaiT1DM and ShanghaiT2DM datasets from figshare (https://doi.o
 
 ```bash
 python realdata/real_experiments.py --seeds 8
+python realdata/real_generality.py --seeds 8          # six model families (R5), about 7 minutes per seed
+python analysis/real_generality_report.py
 ```
 
 **5. Does the failure generalise beyond the CVAE? (E6)**

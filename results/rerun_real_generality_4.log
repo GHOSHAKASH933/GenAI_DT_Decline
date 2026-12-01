@@ -1,0 +1,30 @@
+R5 on 125 records; config {'epochs': 25, 'alpha': 0.1, 'stride': 2, 'knn_k': 50, 'min_support': 0.05, 'probe_n': 1500, 'diff_epochs': 40, 'slope_samples': 32}
+  seed 4 cvae         effect= -0.31 wrong=1.00 rmse= 30.7 cov=0.913 (37.8s)
+  seed 4 ar_twin      effect=  0.14 wrong=0.00 rmse= 31.2 cov=0.915 (48.9s)
+  seed 4 point_mlp    effect= -3.29 wrong=0.92 rmse= 26.0 cov=nan (21.2s)
+  seed 4 gauss_mlp    effect= -2.32 wrong=0.91 rmse= 26.1 cov=0.911 (17.3s)
+  seed 4 transformer  effect= -1.87 wrong=1.00 rmse= 26.1 cov=0.912 (135.2s)
+  seed 4 diffusion    effect= -1.84 wrong=0.98 rmse= 26.3 cov=0.893 (142.8s)
+  seed 4 done in 404s
+  seed 5 cvae         effect= -0.70 wrong=1.00 rmse= 36.0 cov=0.856 (36.9s)
+  seed 5 ar_twin      effect=  0.04 wrong=0.00 rmse= 36.1 cov=0.849 (45.3s)
+  seed 5 point_mlp    effect= -3.45 wrong=0.92 rmse= 29.6 cov=nan (15.7s)
+  seed 5 gauss_mlp    effect= -3.12 wrong=0.99 rmse= 29.7 cov=0.827 (15.1s)
+  seed 5 transformer  effect= -2.71 wrong=1.00 rmse= 29.8 cov=0.825 (125.3s)
+  seed 5 diffusion    effect= -2.94 wrong=1.00 rmse= 29.8 cov=0.894 (154.8s)
+  seed 5 done in 395s
+  seed 6 cvae         effect= -0.53 wrong=1.00 rmse= 36.0 cov=0.871 (70.8s)
+  seed 6 ar_twin      effect=  0.08 wrong=0.00 rmse= 36.0 cov=0.871 (68.2s)
+  seed 6 point_mlp    effect= -3.96 wrong=0.96 rmse= 28.8 cov=nan (27.5s)
+  seed 6 gauss_mlp    effect= -3.50 wrong=0.98 rmse= 29.1 cov=0.867 (47.7s)
+  seed 6 transformer  effect= -2.53 wrong=1.00 rmse= 29.4 cov=0.871 (251.9s)
+  seed 6 diffusion    effect= -2.51 wrong=1.00 rmse= 29.7 cov=0.887 (246.1s)
+  seed 6 done in 713s
+  seed 7 cvae         effect= -0.39 wrong=1.00 rmse= 30.3 cov=0.916 (74.0s)
+  seed 7 ar_twin      effect=  0.06 wrong=0.00 rmse= 30.0 cov=0.914 (91.1s)
+  seed 7 point_mlp    effect= -4.91 wrong=0.94 rmse= 25.2 cov=nan (24.1s)
+  seed 7 gauss_mlp    effect= -4.63 wrong=0.99 rmse= 25.3 cov=0.931 (18.2s)
+  seed 7 transformer  effect= -3.72 wrong=1.00 rmse= 25.5 cov=0.927 (134.5s)
+  seed 7 diffusion    effect= -2.91 wrong=0.99 rmse= 25.7 cov=0.891 (178.0s)
+  seed 7 done in 522s
+wrote H:/GenAI_DT_reruns/paper2_real_gen/real_gen_4.json (4 seeds)
