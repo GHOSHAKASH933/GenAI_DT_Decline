@@ -76,6 +76,8 @@ What this shows, and what it changes:
 
 **E6 on the real records (R5)** (`realdata/real_generality.py`, `results/real_generality.json`, `results/real_generality_tex.txt`). The same six families on the Shanghai records, with the splits and probe windows of the other real-data analyses. The retrained CVAE, action-residual twin and MLP reproduce `results/real_results.json` to within 0.07 mg/dL per IU. The latent-free models' gains do not survive confounded records. The Gaussian MLP (-3.54), Transformer (-2.62) and diffusion twin (-2.44 mg/dL per IU) all learn that insulin raises glucose, in 8 of 8 splits, as the MLP (-4.03) does, while the CVAE learns -0.41 and only the action-residual twin, whose effect term cannot be negative, gets the expected sign (0.09). The latent-free models forecast better (RMSE 27.2 to 27.6 against 32.9 mg/dL) and are as well calibrated (coverage 0.878 to 0.895), so neither metric reveals the wrong sign.
 
+**A doubly robust baseline (R6)** (`genai_dt/dr_baseline.py`, `realdata/real_dr.py`, `analysis/dr_report.py`, `results/dr_main.json`, `results/dr_uva.json`, `results/real_dr.json`, `results/dr_tex.txt`). Double machine learning (partially linear model, patient-level cross-fitting, ridge or gradient-boosted nuisances, cluster-robust standard errors) estimates the average insulin effect directly, without a twin, on the training data of each seed. On the main simulator it estimated 0.81 to 1.34 of the true effect in every data regime, including routine care (1.34 and 1.29), where the CVAE twin learned 0.14. On UVA/Padova it estimated only 0.08 to 0.19 even from randomised doses, so the recorded two-hour windows carry much less than the reference effect there. On the real records it learned the wrong sign in 8 of 8 splits (-1.66 and -1.79 mg/dL per IU), and in windows with no meal within two hours either side, which hold only correction doses, -3.95, essentially the raw association (-4.03): the confounding there is by something the records do not contain.
+
 <p align="center">
   <img src="results/figures/fig7_generality.png" width="85%"><br>
   <em>E6: insulin effect recovered by six model families under three data regimes (1 = correct).</em>
@@ -122,6 +124,7 @@ genai_dt/                 core package
   uva.py                  UVA/Padova 2008 model (equations of simglucose 0.2.11),
                           fixed-step RK4; validate() compares it with simglucose
   experiments_uva.py      the main study repeated on the 30 UVA/Padova patients
+  dr_baseline.py          doubly robust (DML) estimate of the insulin effect (R6), --sim main | uva
   mechanism.py            KL-weight, latent-size, Gaussian-MLP and ensemble ablations,
                           propensity weighting, gate-sensitivity sweep
   extension.py            randomised-data mixing curve, dose ranking against true
@@ -132,11 +135,13 @@ realdata/
   real_experiments.py     forecasting, calibration, action support and learned
                           insulin effect on real records
   real_generality.py      the six model families of E6 on the real records (R5)
+  real_dr.py              doubly robust (DML) estimate of the insulin effect on the real records (R6)
 analysis/
   analyse.py              statistics (Wilcoxon, Holm, bootstrap CIs, power check)
   figures.py              simulation figures
   real_figure.py          real-data figure
   generality_report.py    E6 table (results/generality.md) and figure
+  dr_report.py            R6 table rows (results/dr_tex.txt) and summary
   merge_runs.py           merges result files from parallel runs
 paper2/
   figures_p2.py           UVA/Padova, mechanism and gate-sensitivity figures
@@ -202,6 +207,10 @@ Download the ShanghaiT1DM and ShanghaiT2DM datasets from figshare (https://doi.o
 python realdata/real_experiments.py --seeds 8
 python realdata/real_generality.py --seeds 8          # six model families (R5), about 7 minutes per seed
 python analysis/real_generality_report.py
+python realdata/real_dr.py --seeds 8                 # doubly robust estimate (R6), about 1 minute per seed
+python -m genai_dt.dr_baseline --sim main --seeds 8  # R6 on the simulators, about 5 minutes per seed
+python -m genai_dt.dr_baseline --sim uva --seeds 8
+python analysis/dr_report.py
 ```
 
 **5. Does the failure generalise beyond the CVAE? (E6)**
