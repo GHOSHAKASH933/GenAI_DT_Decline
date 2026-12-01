@@ -8,6 +8,7 @@ real_experiments.raw_association is reported alongside. There is no ground truth
 the effect in real data; the expected sign is positive (insulin lowers glucose).
 
     python realdata/real_dr.py --seeds 8 --data ../GenAI_DT_Glucose/data
+    python realdata/real_dr.py --cohort hupa --data ../GenAI_DT_Glucose/data --out results/hupa_dr.json
 """
 from __future__ import annotations
 from pathlib import Path
@@ -19,6 +20,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import real_experiments as R            # configures genai_dt.data for the 15-minute records
 from genai_dt import dr_baseline as DR
+import hupa
 
 D = R.D
 
@@ -69,15 +71,16 @@ def main():
     ap.add_argument("--start", type=int, default=0)
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--out", default=str(ROOT / "results" / "real_dr.json"))
+    ap.add_argument("--cohort", choices=("shanghai", "hupa"), default="shanghai")
     a = ap.parse_args()
     cfg = QUICK if a.quick else CFG
-    recs = R.load_all(a.data)
+    recs = R.load_all(a.data) if a.cohort == "shanghai" else hupa.load_all(a.data)
     print(f"R6 on {len(recs)} records; config {cfg}", flush=True)
     runs = []
     for s in range(a.start, a.start + a.seeds):
         runs.append(run_seed(recs, s, cfg))
         with open(a.out, "w") as f:
-            json.dump(dict(config=cfg, dataset="ShanghaiT1DM+ShanghaiT2DM", runs=runs), f, indent=1)
+            json.dump(dict(config=cfg, dataset="ShanghaiT1DM+ShanghaiT2DM" if a.cohort == "shanghai" else "HUPA-UCM", runs=runs), f, indent=1)
     print("wrote", a.out)
 
 

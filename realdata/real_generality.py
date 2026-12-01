@@ -15,6 +15,7 @@ the untuned E6 recipes (diffusion: 40 epochs). Sampled models are probed with
 common random numbers, as in E6.
 
     python realdata/real_generality.py --start 0 --seeds 8 --out results/real_generality.json
+    python realdata/real_generality.py --cohort hupa --out results/hupa_generality.json   # second cohort
 """
 from __future__ import annotations
 import argparse, json, time
@@ -23,6 +24,7 @@ import numpy as np
 import real_experiments as R            # configures genai_dt.data for 15-minute records on import
 from real_experiments import D, torch, split, pack, raw_association, DOSES, ROOT
 from shanghai import load_all
+import hupa
 from genai_dt import generality as G
 from genai_dt.conformal import ConformalGate, twin_quantiles
 
@@ -99,16 +101,18 @@ def main():
     ap.add_argument("--seeds", type=int, default=8)
     ap.add_argument("--quick", action="store_true")
     ap.add_argument("--out", default=str(ROOT / "results" / "real_generality.json"))
+    ap.add_argument("--cohort", choices=("shanghai", "hupa"), default="shanghai",
+                    help="hupa: the HUPA-UCM type 1 cohort (realdata/hupa.py), data in <data>/HUPA_UCM")
     a = ap.parse_args()
     cfg = QUICK if a.quick else CFG
     torch.set_num_threads(int(__import__("os").environ.get("OMP_NUM_THREADS", 2)))
-    recs = load_all(a.data)
+    recs = load_all(a.data) if a.cohort == "shanghai" else hupa.load_all(a.data)
     print(f"R5 on {len(recs)} records; config {cfg}", flush=True)
     runs = []
     for s in range(a.start, a.start + a.seeds):
         runs.append(run_seed(recs, s, cfg))
         with open(a.out, "w") as f:
-            json.dump(dict(config=cfg, dataset="ShanghaiT1DM+ShanghaiT2DM", models=list(G.MODELS), runs=runs), f, indent=1)
+            json.dump(dict(config=cfg, dataset="ShanghaiT1DM+ShanghaiT2DM" if a.cohort == "shanghai" else "HUPA-UCM", models=list(G.MODELS), runs=runs), f, indent=1)
     print(f"wrote {a.out} ({len(runs)} seeds)")
 
 
