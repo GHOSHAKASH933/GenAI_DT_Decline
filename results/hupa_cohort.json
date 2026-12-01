@@ -1,0 +1,18 @@
+{
+ "n_files": 25,
+ "n_patients": 19,
+ "max_days": 14,
+ "days_total": 233.25,
+ "days_min": 7.958333333333333,
+ "days_max": 14.0,
+ "cgm_mean": 151.3357696533203,
+ "cgm_sd": 68.60855102539062,
+ "tir": 0.6166732167419925,
+ "tbr": 0.08538023187266654,
+ "real_cgm_share": 0.882836505821466,
+ "usable_share": 0.9090746695248303,
+ "bolus_step_share": 0.051402286530903896,
+ "median_bolus": 2.5,
+ "meal_step_share": 0.036888174347981424,
+ "bolus_with_meal": 0.6081668114682884
+}

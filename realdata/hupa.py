@@ -63,8 +63,26 @@ def load_all(root, max_days=MAX_DAYS):
     return recs
 
 
+def describe(root, max_days=MAX_DAYS):
+    """Aggregate description of the cohort as used (no per-patient values)."""
+    files = sorted(glob.glob(os.path.join(root, "HUPA_UCM", "HUPA*P.csv")))
+    recs = load_all(root, max_days)
+    g = np.concatenate([r["glucose"] for r in recs]); gf = g[np.isfinite(g)]
+    ins = np.concatenate([r["insulin"] for r in recs]); meal = np.concatenate([r["carbs"] for r in recs])
+    days = [len(r["glucose"]) * STEP_MIN / 1440 for r in recs]
+    return dict(n_files=len(files), n_patients=len(recs), max_days=max_days, days_total=float(sum(days)),
+                days_min=float(min(days)), days_max=float(max(days)), cgm_mean=float(gf.mean()), cgm_sd=float(gf.std()),
+                tir=float(((gf >= 70) & (gf <= 180)).mean()), tbr=float((gf < 70).mean()),
+                real_cgm_share=float(np.mean([r["real_share"] for r in recs])), usable_share=float(np.isfinite(g).mean()),
+                bolus_step_share=float((ins > 0).mean()), median_bolus=float(np.median(ins[ins > 0])),
+                meal_step_share=float((meal > 0).mean()), bolus_with_meal=float(((ins > 0) & (meal > 0)).sum() / (ins > 0).sum()))
+
+
 if __name__ == "__main__":
-    import sys
+    import sys, json
+    if "--json" in sys.argv:
+        root = sys.argv[sys.argv.index("--json") - 1] if sys.argv.index("--json") > 1 else "data"
+        print(json.dumps(describe(root), indent=1)); raise SystemExit
     recs = load_all(sys.argv[1] if len(sys.argv) > 1 else "data")
     print("patients", len(recs))
     for r in recs:

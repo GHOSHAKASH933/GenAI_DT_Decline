@@ -1,0 +1,62 @@
+R5 on 19 records; config {'epochs': 25, 'alpha': 0.1, 'stride': 2, 'knn_k': 50, 'min_support': 0.05, 'probe_n': 1500, 'diff_epochs': 40, 'slope_samples': 32}
+C:\Users\ghosh\repos\GenAI_DT_Decline\realdata\real_generality.py:80: RuntimeWarning: Mean of empty slice
+  effect_T2DM=float(sl[ptype == "T2DM"].mean()),
+C:\Users\ghosh\repos\GenAI_DT_Decline\.venv\Lib\site-packages\numpy\_core\_methods.py:142: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+  seed 0 cvae         effect=  0.42 wrong=0.00 rmse= 40.8 cov=0.922 (17.4s)
+  seed 0 ar_twin      effect=  0.46 wrong=0.00 rmse= 41.3 cov=0.922 (12.9s)
+  seed 0 point_mlp    effect= -1.28 wrong=0.69 rmse= 37.5 cov=nan (3.1s)
+  seed 0 gauss_mlp    effect= -0.10 wrong=0.49 rmse= 37.5 cov=0.927 (3.6s)
+  seed 0 transformer  effect= -1.25 wrong=1.00 rmse= 37.3 cov=0.928 (32.2s)
+  seed 0 diffusion    effect=  0.56 wrong=0.18 rmse= 37.9 cov=0.928 (37.7s)
+  seed 0 done in 107s
+  seed 1 cvae         effect=  0.84 wrong=0.00 rmse= 44.4 cov=0.915 (8.8s)
+  seed 1 ar_twin      effect=  0.42 wrong=0.00 rmse= 44.2 cov=0.919 (6.0s)
+  seed 1 point_mlp    effect=  2.48 wrong=0.17 rmse= 41.8 cov=nan (3.2s)
+  seed 1 gauss_mlp    effect=  2.18 wrong=0.05 rmse= 41.7 cov=0.897 (4.2s)
+  seed 1 transformer  effect= -0.55 wrong=0.96 rmse= 39.6 cov=0.903 (19.5s)
+  seed 1 diffusion    effect=  1.01 wrong=0.10 rmse= 41.6 cov=0.895 (37.1s)
+  seed 1 done in 79s
+  seed 2 cvae         effect=  0.52 wrong=0.11 rmse= 41.9 cov=0.911 (9.0s)
+  seed 2 ar_twin      effect=  0.47 wrong=0.00 rmse= 42.4 cov=0.908 (8.8s)
+  seed 2 point_mlp    effect=  2.51 wrong=0.15 rmse= 40.6 cov=nan (4.7s)
+  seed 2 gauss_mlp    effect=  1.19 wrong=0.28 rmse= 39.9 cov=0.867 (3.7s)
+  seed 2 transformer  effect= -1.06 wrong=1.00 rmse= 38.4 cov=0.855 (17.7s)
+  seed 2 diffusion    effect=  0.23 wrong=0.32 rmse= 38.9 cov=0.904 (37.5s)
+  seed 2 done in 82s
+  seed 3 cvae         effect=  0.07 wrong=0.34 rmse= 43.2 cov=0.923 (9.7s)
+  seed 3 ar_twin      effect=  0.48 wrong=0.00 rmse= 42.9 cov=0.928 (6.9s)
+  seed 3 point_mlp    effect= -0.83 wrong=0.61 rmse= 38.7 cov=nan (4.1s)
+  seed 3 gauss_mlp    effect= -1.15 wrong=0.80 rmse= 37.9 cov=0.956 (4.3s)
+  seed 3 transformer  effect= -1.86 wrong=1.00 rmse= 38.4 cov=0.947 (20.1s)
+  seed 3 diffusion    effect= -0.07 wrong=0.59 rmse= 38.4 cov=0.924 (39.4s)
+  seed 3 done in 85s
+  seed 4 cvae         effect= -0.10 wrong=0.57 rmse= 44.2 cov=0.885 (13.2s)
+  seed 4 ar_twin      effect=  0.38 wrong=0.00 rmse= 44.2 cov=0.877 (12.1s)
+  seed 4 point_mlp    effect= -0.62 wrong=0.61 rmse= 42.0 cov=nan (2.5s)
+  seed 4 gauss_mlp    effect= -0.84 wrong=0.73 rmse= 41.3 cov=0.857 (3.8s)
+  seed 4 transformer  effect= -1.57 wrong=1.00 rmse= 41.8 cov=0.856 (34.7s)
+  seed 4 diffusion    effect= -0.99 wrong=1.00 rmse= 42.4 cov=0.879 (36.6s)
+  seed 4 done in 103s
+  seed 5 cvae         effect= -0.23 wrong=0.85 rmse= 44.2 cov=0.942 (7.9s)
+  seed 5 ar_twin      effect=  0.45 wrong=0.00 rmse= 44.3 cov=0.941 (8.4s)
+  seed 5 point_mlp    effect= -0.17 wrong=0.56 rmse= 40.5 cov=nan (3.7s)
+  seed 5 gauss_mlp    effect= -0.05 wrong=0.51 rmse= 40.5 cov=0.949 (2.8s)
+  seed 5 transformer  effect= -1.02 wrong=1.00 rmse= 40.9 cov=0.960 (25.5s)
+  seed 5 diffusion    effect= -0.83 wrong=0.94 rmse= 41.5 cov=0.921 (36.4s)
+  seed 5 done in 85s
+  seed 6 cvae         effect=  0.04 wrong=0.42 rmse= 43.1 cov=0.917 (7.7s)
+  seed 6 ar_twin      effect=  0.59 wrong=0.00 rmse= 42.0 cov=0.921 (12.1s)
+  seed 6 point_mlp    effect= -1.85 wrong=0.79 rmse= 40.1 cov=nan (2.6s)
+  seed 6 gauss_mlp    effect= -1.23 wrong=0.76 rmse= 38.2 cov=0.931 (2.5s)
+  seed 6 transformer  effect= -2.08 wrong=1.00 rmse= 38.4 cov=0.915 (27.7s)
+  seed 6 diffusion    effect= -2.66 wrong=0.99 rmse= 38.9 cov=0.925 (30.2s)
+  seed 6 done in 83s
+  seed 7 cvae         effect=  0.04 wrong=0.36 rmse= 48.5 cov=0.877 (10.1s)
+  seed 7 ar_twin      effect=  0.22 wrong=0.00 rmse= 47.9 cov=0.870 (10.4s)
+  seed 7 point_mlp    effect=  2.92 wrong=0.11 rmse= 43.2 cov=nan (3.7s)
+  seed 7 gauss_mlp    effect=  2.49 wrong=0.10 rmse= 43.0 cov=0.863 (5.2s)
+  seed 7 transformer  effect=  0.12 wrong=0.40 rmse= 43.0 cov=0.863 (33.6s)
+  seed 7 diffusion    effect=  1.95 wrong=0.00 rmse= 43.7 cov=0.908 (30.9s)
+  seed 7 done in 94s
+wrote H:/GenAI_DT_reruns/paper2_hupa/hupa_generality.json (8 seeds)

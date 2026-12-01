@@ -78,6 +78,8 @@ What this shows, and what it changes:
 
 **A doubly robust baseline (R6)** (`genai_dt/dr_baseline.py`, `realdata/real_dr.py`, `analysis/dr_report.py`, `results/dr_main.json`, `results/dr_uva.json`, `results/real_dr.json`, `results/dr_tex.txt`). Double machine learning (partially linear model, patient-level cross-fitting, ridge or gradient-boosted nuisances, cluster-robust standard errors) estimates the average insulin effect directly, without a twin, on the training data of each seed. On the main simulator it estimated 0.81 to 1.34 of the true effect in every data regime, including routine care (1.34 and 1.29), where the CVAE twin learned 0.14. On UVA/Padova it estimated only 0.08 to 0.19 even from randomised doses, so the recorded two-hour windows carry much less than the reference effect there. On the real records it learned the wrong sign in 8 of 8 splits (-1.66 and -1.79 mg/dL per IU), and in windows with no meal within two hours either side, which hold only correction doses, -3.95, essentially the raw association (-4.03): the confounding there is by something the records do not contain.
 
+**A second real cohort (R7)** (`realdata/hupa.py`, `--cohort hupa` in `realdata/real_generality.py` and `realdata/real_dr.py`, `results/hupa_generality.json`, `results/hupa_dr.json`, `results/hupa_cohort.json`). HUPA-UCM (25 adults with type 1 diabetes, FreeStyle Libre 2, free-living, CC BY 4.0; see `data/README.md`), read onto the same 15-minute grid with provider-interpolated CGM values removed, bolus insulin as the action, meals as events and the first 14 days per patient; 19 patients remain. Confounding is much weaker than in Shanghai (raw association -0.43 against -2.41 mg/dL per IU). Double machine learning no longer finds the wrong sign: 0.69 over all windows and 2.83 (0.93 to 4.84) for correction doses with ridge nuisances, positive in 7 of 8 splits but varying widely between them. The six model families still learn almost nothing (-1.16 to 0.43; the Transformer has the wrong sign in 7 of 8 splits), with coverage 0.90 to 0.91.
+
 <p align="center">
   <img src="results/figures/fig7_generality.png" width="85%"><br>
   <em>E6: insulin effect recovered by six model families under three data regimes (1 = correct).</em>
@@ -136,6 +138,7 @@ realdata/
                           insulin effect on real records
   real_generality.py      the six model families of E6 on the real records (R5)
   real_dr.py              doubly robust (DML) estimate of the insulin effect on the real records (R6)
+  hupa.py                 loader for the second real cohort, HUPA-UCM (R7; --cohort hupa)
 analysis/
   analyse.py              statistics (Wilcoxon, Holm, bootstrap CIs, power check)
   figures.py              simulation figures
@@ -211,6 +214,8 @@ python realdata/real_dr.py --seeds 8                 # doubly robust estimate (R
 python -m genai_dt.dr_baseline --sim main --seeds 8  # R6 on the simulators, about 5 minutes per seed
 python -m genai_dt.dr_baseline --sim uva --seeds 8
 python analysis/dr_report.py
+python realdata/real_dr.py --cohort hupa --seeds 8 --out results/hupa_dr.json                # R7, about 1 minute per seed
+python realdata/real_generality.py --cohort hupa --seeds 8 --out results/hupa_generality.json # R7, about 2 minutes per seed
 ```
 
 **5. Does the failure generalise beyond the CVAE? (E6)**

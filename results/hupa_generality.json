@@ -1,0 +1,703 @@
+{
+ "config": {
+  "epochs": 25,
+  "alpha": 0.1,
+  "stride": 2,
+  "knn_k": 50,
+  "min_support": 0.05,
+  "probe_n": 1500,
+  "diff_epochs": 40,
+  "slope_samples": 32
+ },
+ "dataset": "HUPA-UCM",
+ "models": [
+  "cvae",
+  "ar_twin",
+  "point_mlp",
+  "gauss_mlp",
+  "transformer",
+  "diffusion"
+ ],
+ "runs": [
+  {
+   "seed": 0,
+   "raw_association": -0.6185789529650133,
+   "models": {
+    "cvae": {
+     "effect": 0.4190990734033511,
+     "share_wrong_sign": 0.0,
+     "effect_T1DM": 0.4190990734033511,
+     "effect_T2DM": NaN,
+     "rmse": 40.812374114990234,
+     "raw_cov": 0.8969866853538893,
+     "conf_cov": 0.9215136650315346,
+     "conf_width": 102.69202423095703,
+     "conf_cov_T1DM": 0.9215136650315346,
+     "conf_cov_T2DM": NaN,
+     "seconds": 17.4
+    },
+    "ar_twin": {
+     "effect": 0.4561031642100011,
+     "share_wrong_sign": 0.0,
+     "effect_T1DM": 0.4561031642100011,
+     "effect_T2DM": NaN,
+     "rmse": 41.3310546875,
+     "raw_cov": 0.9145059565522075,
+     "conf_cov": 0.9222144358794674,
+     "conf_width": 104.15583038330078,
+     "conf_cov_T1DM": 0.9222144358794674,
+     "conf_cov_T2DM": NaN,
+     "seconds": 12.9
+    },
+    "point_mlp": {
+     "effect": -1.284414355730268,
+     "share_wrong_sign": 0.6902592852137351,
+     "effect_T1DM": -1.284414355730268,
+     "effect_T2DM": NaN,
+     "rmse": 37.521724700927734,
+     "seconds": 3.1
+    },
+    "gauss_mlp": {
+     "effect": -0.09726807589239277,
+     "share_wrong_sign": 0.49194113524877364,
+     "effect_T1DM": -0.09726807589239277,
+     "effect_T2DM": NaN,
+     "rmse": 37.46958923339844,
+     "raw_cov": 0.5718290119131044,
+     "conf_cov": 0.9271198318149965,
+     "conf_width": 134.85757446289062,
+     "conf_cov_T1DM": 0.9271198318149965,
+     "conf_cov_T2DM": NaN,
+     "seconds": 3.6
+    },
+    "transformer": {
+     "effect": -1.2453225720381043,
+     "share_wrong_sign": 0.9978976874562018,
+     "effect_T1DM": -1.2453225720381043,
+     "effect_T2DM": NaN,
+     "rmse": 37.30082702636719,
+     "raw_cov": 0.5662228451296426,
+     "conf_cov": 0.9278206026629292,
+     "conf_width": 139.4542999267578,
+     "conf_cov_T1DM": 0.9278206026629292,
+     "conf_cov_T2DM": NaN,
+     "seconds": 32.2
+    },
+    "diffusion": {
+     "effect": 0.5560804962240692,
+     "share_wrong_sign": 0.1751927119831815,
+     "effect_T1DM": 0.5560804962240692,
+     "effect_T2DM": NaN,
+     "rmse": 37.91740036010742,
+     "raw_cov": 0.8605466012613875,
+     "conf_cov": 0.9278206026629292,
+     "conf_width": 92.48847198486328,
+     "conf_cov_T1DM": 0.9278206026629292,
+     "conf_cov_T2DM": NaN,
+     "seconds": 37.7
+    }
+   },
+   "n_windows": {
+    "train": 5751,
+    "calib": 2331,
+    "test": 1427,
+    "probe": 1427
+   }
+  },
+  {
+   "seed": 1,
+   "raw_association": 0.18113014105643646,
+   "models": {
+    "cvae": {
+     "effect": 0.8423741799490793,
+     "share_wrong_sign": 0.0033333333333333335,
+     "effect_T1DM": 0.8423741799490793,
+     "effect_T2DM": NaN,
+     "rmse": 44.36552810668945,
+     "raw_cov": 0.8731343283582089,
+     "conf_cov": 0.9146455223880597,
+     "conf_width": 115.69686889648438,
+     "conf_cov_T1DM": 0.9146455223880597,
+     "conf_cov_T2DM": NaN,
+     "seconds": 8.8
+    },
+    "ar_twin": {
+     "effect": 0.42111203126453217,
+     "share_wrong_sign": 0.0,
+     "effect_T1DM": 0.42111203126453217,
+     "effect_T2DM": NaN,
+     "rmse": 44.155887603759766,
+     "raw_cov": 0.8796641791044776,
+     "conf_cov": 0.9193097014925373,
+     "conf_width": 115.49671936035156,
+     "conf_cov_T1DM": 0.9193097014925373,
+     "conf_cov_T2DM": NaN,
+     "seconds": 6.0
+    },
+    "point_mlp": {
+     "effect": 2.478291424342564,
+     "share_wrong_sign": 0.16666666666666666,
+     "effect_T1DM": 2.478291424342564,
+     "effect_T2DM": NaN,
+     "rmse": 41.813232421875,
+     "seconds": 3.2
+    },
+    "gauss_mlp": {
+     "effect": 2.176985837809245,
+     "share_wrong_sign": 0.04533333333333334,
+     "effect_T1DM": 2.176985837809245,
+     "effect_T2DM": NaN,
+     "rmse": 41.68649673461914,
+     "raw_cov": 0.554570895522388,
+     "conf_cov": 0.8969216417910447,
+     "conf_width": 131.7705841064453,
+     "conf_cov_T1DM": 0.8969216417910447,
+     "conf_cov_T2DM": NaN,
+     "seconds": 4.2
+    },
+    "transformer": {
+     "effect": -0.550273454284668,
+     "share_wrong_sign": 0.9593333333333334,
+     "effect_T1DM": -0.550273454284668,
+     "effect_T2DM": NaN,
+     "rmse": 39.60605239868164,
+     "raw_cov": 0.5652985074626866,
+     "conf_cov": 0.9034514925373134,
+     "conf_width": 135.97645568847656,
+     "conf_cov_T1DM": 0.9034514925373134,
+     "conf_cov_T2DM": NaN,
+     "seconds": 19.5
+    },
+    "diffusion": {
+     "effect": 1.0125062505812872,
+     "share_wrong_sign": 0.096,
+     "effect_T1DM": 1.0125062505812872,
+     "effect_T2DM": NaN,
+     "rmse": 41.5748291015625,
+     "raw_cov": 0.8460820895522388,
+     "conf_cov": 0.8950559701492538,
+     "conf_width": 94.95347595214844,
+     "conf_cov_T1DM": 0.8950559701492538,
+     "conf_cov_T2DM": NaN,
+     "seconds": 37.1
+    }
+   },
+   "n_windows": {
+    "train": 4940,
+    "calib": 2425,
+    "test": 2144,
+    "probe": 1500
+   }
+  },
+  {
+   "seed": 2,
+   "raw_association": -0.444867279673303,
+   "models": {
+    "cvae": {
+     "effect": 0.5229369963146392,
+     "share_wrong_sign": 0.106,
+     "effect_T1DM": 0.5229369963146392,
+     "effect_T2DM": NaN,
+     "rmse": 41.874881744384766,
+     "raw_cov": 0.8789923526765632,
+     "conf_cov": 0.9109311740890689,
+     "conf_width": 110.32141876220703,
+     "conf_cov_T1DM": 0.9109311740890689,
+     "conf_cov_T2DM": NaN,
+     "seconds": 9.0
+    },
+    "ar_twin": {
+     "effect": 0.47452379143124535,
+     "share_wrong_sign": 0.0,
+     "effect_T1DM": 0.47452379143124535,
+     "effect_T2DM": NaN,
+     "rmse": 42.396697998046875,
+     "raw_cov": 0.8888888888888888,
+     "conf_cov": 0.9082321187584346,
+     "conf_width": 112.54813385009766,
+     "conf_cov_T1DM": 0.9082321187584346,
+     "conf_cov_T2DM": NaN,
+     "seconds": 8.8
+    },
+    "point_mlp": {
+     "effect": 2.511853021458217,
+     "share_wrong_sign": 0.15333333333333332,
+     "effect_T1DM": 2.511853021458217,
+     "effect_T2DM": NaN,
+     "rmse": 40.57528305053711,
+     "seconds": 4.7
+    },
+    "gauss_mlp": {
+     "effect": 1.1924352645874023,
+     "share_wrong_sign": 0.2753333333333333,
+     "effect_T1DM": 1.1924352645874023,
+     "effect_T2DM": NaN,
+     "rmse": 39.8708610534668,
+     "raw_cov": 0.5308142150247414,
+     "conf_cov": 0.8672964462438146,
+     "conf_width": 131.9224853515625,
+     "conf_cov_T1DM": 0.8672964462438146,
+     "conf_cov_T2DM": NaN,
+     "seconds": 3.7
+    },
+    "transformer": {
+     "effect": -1.0639370978945777,
+     "share_wrong_sign": 0.9953333333333333,
+     "effect_T1DM": -1.0639370978945777,
+     "effect_T2DM": NaN,
+     "rmse": 38.35193634033203,
+     "raw_cov": 0.5380116959064327,
+     "conf_cov": 0.8551506972559604,
+     "conf_width": 133.99473571777344,
+     "conf_cov_T1DM": 0.8551506972559604,
+     "conf_cov_T2DM": NaN,
+     "seconds": 17.7
+    },
+    "diffusion": {
+     "effect": 0.23467439379010882,
+     "share_wrong_sign": 0.32266666666666666,
+     "effect_T1DM": 0.23467439379010882,
+     "effect_T2DM": NaN,
+     "rmse": 38.944820404052734,
+     "raw_cov": 0.860548807917229,
+     "conf_cov": 0.9041835357624831,
+     "conf_width": 96.98870086669922,
+     "conf_cov_T1DM": 0.9041835357624831,
+     "conf_cov_T2DM": NaN,
+     "seconds": 37.5
+    }
+   },
+   "n_windows": {
+    "train": 4972,
+    "calib": 2314,
+    "test": 2223,
+    "probe": 1500
+   }
+  },
+  {
+   "seed": 3,
+   "raw_association": 0.26961062671530267,
+   "models": {
+    "cvae": {
+     "effect": 0.06842787976946149,
+     "share_wrong_sign": 0.3433333333333333,
+     "effect_T1DM": 0.06842787976946149,
+     "effect_T2DM": NaN,
+     "rmse": 43.154624938964844,
+     "raw_cov": 0.8929345470307759,
+     "conf_cov": 0.9232769830949284,
+     "conf_width": 104.9599380493164,
+     "conf_cov_T1DM": 0.9232769830949284,
+     "conf_cov_T2DM": NaN,
+     "seconds": 9.7
+    },
+    "ar_twin": {
+     "effect": 0.47766743411109563,
+     "share_wrong_sign": 0.0,
+     "effect_T1DM": 0.47766743411109563,
+     "effect_T2DM": NaN,
+     "rmse": 42.921775817871094,
+     "raw_cov": 0.8513220632856524,
+     "conf_cov": 0.9276116168183789,
+     "conf_width": 109.0313720703125,
+     "conf_cov_T1DM": 0.9276116168183789,
+     "conf_cov_T2DM": NaN,
+     "seconds": 6.9
+    },
+    "point_mlp": {
+     "effect": -0.8258230949038552,
+     "share_wrong_sign": 0.6106666666666667,
+     "effect_T1DM": -0.8258230949038552,
+     "effect_T2DM": NaN,
+     "rmse": 38.65323257446289,
+     "seconds": 4.1
+    },
+    "gauss_mlp": {
+     "effect": -1.1492726399012976,
+     "share_wrong_sign": 0.7993333333333333,
+     "effect_T1DM": -1.1492726399012976,
+     "effect_T2DM": NaN,
+     "rmse": 37.896827697753906,
+     "raw_cov": 0.6293888166449935,
+     "conf_cov": 0.9557867360208062,
+     "conf_width": 137.36392211914062,
+     "conf_cov_T1DM": 0.9557867360208062,
+     "conf_cov_T2DM": NaN,
+     "seconds": 4.3
+    },
+    "transformer": {
+     "effect": -1.8551744239443824,
+     "share_wrong_sign": 0.9973333333333333,
+     "effect_T1DM": -1.8551744239443824,
+     "effect_T2DM": NaN,
+     "rmse": 38.40695571899414,
+     "raw_cov": 0.6241872561768531,
+     "conf_cov": 0.9471174685739056,
+     "conf_width": 141.1754150390625,
+     "conf_cov_T1DM": 0.9471174685739056,
+     "conf_cov_T2DM": NaN,
+     "seconds": 20.1
+    },
+    "diffusion": {
+     "effect": -0.06642253025599888,
+     "share_wrong_sign": 0.5853333333333334,
+     "effect_T1DM": -0.06642253025599888,
+     "effect_T2DM": NaN,
+     "rmse": 38.354835510253906,
+     "raw_cov": 0.8322496749024707,
+     "conf_cov": 0.9241439098396186,
+     "conf_width": 91.69286346435547,
+     "conf_cov_T1DM": 0.9241439098396186,
+     "conf_cov_T2DM": NaN,
+     "seconds": 39.4
+    }
+   },
+   "n_windows": {
+    "train": 4975,
+    "calib": 2227,
+    "test": 2307,
+    "probe": 1500
+   }
+  },
+  {
+   "seed": 4,
+   "raw_association": -1.4615804742593084,
+   "models": {
+    "cvae": {
+     "effect": -0.09730974549793062,
+     "share_wrong_sign": 0.5686666666666667,
+     "effect_T1DM": -0.09730974549793062,
+     "effect_T2DM": NaN,
+     "rmse": 44.16741180419922,
+     "raw_cov": 0.8913723737147966,
+     "conf_cov": 0.8846669646848457,
+     "conf_width": 106.33586120605469,
+     "conf_cov_T1DM": 0.8846669646848457,
+     "conf_cov_T2DM": NaN,
+     "seconds": 13.2
+    },
+    "ar_twin": {
+     "effect": 0.38069420064290366,
+     "share_wrong_sign": 0.0,
+     "effect_T1DM": 0.38069420064290366,
+     "effect_T2DM": NaN,
+     "rmse": 44.18141555786133,
+     "raw_cov": 0.8904783191774698,
+     "conf_cov": 0.8766204738489047,
+     "conf_width": 105.35150146484375,
+     "conf_cov_T1DM": 0.8766204738489047,
+     "conf_cov_T2DM": NaN,
+     "seconds": 12.1
+    },
+    "point_mlp": {
+     "effect": -0.6236642262050084,
+     "share_wrong_sign": 0.612,
+     "effect_T1DM": -0.6236642262050084,
+     "effect_T2DM": NaN,
+     "rmse": 41.95381164550781,
+     "seconds": 2.5
+    },
+    "gauss_mlp": {
+     "effect": -0.8405548642839703,
+     "share_wrong_sign": 0.7286666666666667,
+     "effect_T1DM": -0.8405548642839703,
+     "effect_T2DM": NaN,
+     "rmse": 41.32838821411133,
+     "raw_cov": 0.5230219043361645,
+     "conf_cov": 0.8573983012963791,
+     "conf_width": 130.88259887695312,
+     "conf_cov_T1DM": 0.8573983012963791,
+     "conf_cov_T2DM": NaN,
+     "seconds": 3.8
+    },
+    "transformer": {
+     "effect": -1.5651642805553616,
+     "share_wrong_sign": 0.9986666666666667,
+     "effect_T1DM": -1.5651642805553616,
+     "effect_T2DM": NaN,
+     "rmse": 41.818572998046875,
+     "raw_cov": 0.5176575771122038,
+     "conf_cov": 0.8560572194903889,
+     "conf_width": 132.67300415039062,
+     "conf_cov_T1DM": 0.8560572194903889,
+     "conf_cov_T2DM": NaN,
+     "seconds": 34.7
+    },
+    "diffusion": {
+     "effect": -0.9918738324119931,
+     "share_wrong_sign": 0.9986666666666667,
+     "effect_T1DM": -0.9918738324119931,
+     "effect_T2DM": NaN,
+     "rmse": 42.3564567565918,
+     "raw_cov": 0.8551631649530621,
+     "conf_cov": 0.8793026374608851,
+     "conf_width": 93.76258087158203,
+     "conf_cov_T1DM": 0.8793026374608851,
+     "conf_cov_T2DM": NaN,
+     "seconds": 36.6
+    }
+   },
+   "n_windows": {
+    "train": 5493,
+    "calib": 1779,
+    "test": 2237,
+    "probe": 1500
+   }
+  },
+  {
+   "seed": 5,
+   "raw_association": -0.9259894588759712,
+   "models": {
+    "cvae": {
+     "effect": -0.23116195162818545,
+     "share_wrong_sign": 0.8493333333333334,
+     "effect_T1DM": -0.23116195162818545,
+     "effect_T2DM": NaN,
+     "rmse": 44.16069030761719,
+     "raw_cov": 0.8759482373940205,
+     "conf_cov": 0.9424364123159303,
+     "conf_width": 126.51509094238281,
+     "conf_cov_T1DM": 0.9424364123159303,
+     "conf_cov_T2DM": NaN,
+     "seconds": 7.9
+    },
+    "ar_twin": {
+     "effect": 0.4484884232293992,
+     "share_wrong_sign": 0.0,
+     "effect_T1DM": 0.4484884232293992,
+     "effect_T2DM": NaN,
+     "rmse": 44.27762222290039,
+     "raw_cov": 0.8505131637661758,
+     "conf_cov": 0.9406514948683623,
+     "conf_width": 125.9176025390625,
+     "conf_cov_T1DM": 0.9406514948683623,
+     "conf_cov_T2DM": NaN,
+     "seconds": 8.4
+    },
+    "point_mlp": {
+     "effect": -0.1691278310866583,
+     "share_wrong_sign": 0.5613333333333334,
+     "effect_T1DM": -0.1691278310866583,
+     "effect_T2DM": NaN,
+     "rmse": 40.5286979675293,
+     "seconds": 3.7
+    },
+    "gauss_mlp": {
+     "effect": -0.04992999790736608,
+     "share_wrong_sign": 0.508,
+     "effect_T1DM": -0.04992999790736608,
+     "effect_T2DM": NaN,
+     "rmse": 40.47382736206055,
+     "raw_cov": 0.5658188308790718,
+     "conf_cov": 0.9486836233824185,
+     "conf_width": 146.0297393798828,
+     "conf_cov_T1DM": 0.9486836233824185,
+     "conf_cov_T2DM": NaN,
+     "seconds": 2.8
+    },
+    "transformer": {
+     "effect": -1.016438668241955,
+     "share_wrong_sign": 1.0,
+     "effect_T1DM": -1.016438668241955,
+     "effect_T2DM": NaN,
+     "rmse": 40.87855529785156,
+     "raw_cov": 0.5466309683177153,
+     "conf_cov": 0.9598393574297188,
+     "conf_width": 158.36639404296875,
+     "conf_cov_T1DM": 0.9598393574297188,
+     "conf_cov_T2DM": NaN,
+     "seconds": 25.5
+    },
+    "diffusion": {
+     "effect": -0.8262946006411598,
+     "share_wrong_sign": 0.94,
+     "effect_T1DM": -0.8262946006411598,
+     "effect_T2DM": NaN,
+     "rmse": 41.54864501953125,
+     "raw_cov": 0.8433734939759037,
+     "conf_cov": 0.9214636323070058,
+     "conf_width": 103.0704345703125,
+     "conf_cov_T1DM": 0.9214636323070058,
+     "conf_cov_T2DM": NaN,
+     "seconds": 36.4
+    }
+   },
+   "n_windows": {
+    "train": 4914,
+    "calib": 2354,
+    "test": 2241,
+    "probe": 1500
+   }
+  },
+  {
+   "seed": 6,
+   "raw_association": -1.3800963400622923,
+   "models": {
+    "cvae": {
+     "effect": 0.0426395993913923,
+     "share_wrong_sign": 0.41933333333333334,
+     "effect_T1DM": 0.0426395993913923,
+     "effect_T2DM": NaN,
+     "rmse": 43.08940124511719,
+     "raw_cov": 0.9101298701298701,
+     "conf_cov": 0.9174025974025974,
+     "conf_width": 103.48772430419922,
+     "conf_cov_T1DM": 0.9174025974025974,
+     "conf_cov_T2DM": NaN,
+     "seconds": 7.7
+    },
+    "ar_twin": {
+     "effect": 0.5854775225684757,
+     "share_wrong_sign": 0.0,
+     "effect_T1DM": 0.5854775225684757,
+     "effect_T2DM": NaN,
+     "rmse": 41.950843811035156,
+     "raw_cov": 0.9205194805194805,
+     "conf_cov": 0.9205194805194805,
+     "conf_width": 105.9002914428711,
+     "conf_cov_T1DM": 0.9205194805194805,
+     "conf_cov_T2DM": NaN,
+     "seconds": 12.1
+    },
+    "point_mlp": {
+     "effect": -1.8545636670067196,
+     "share_wrong_sign": 0.786,
+     "effect_T1DM": -1.8545636670067196,
+     "effect_T2DM": NaN,
+     "rmse": 40.11697006225586,
+     "seconds": 2.6
+    },
+    "gauss_mlp": {
+     "effect": -1.2262810262770882,
+     "share_wrong_sign": 0.7606666666666667,
+     "effect_T1DM": -1.2262810262770882,
+     "effect_T2DM": NaN,
+     "rmse": 38.24237823486328,
+     "raw_cov": 0.5838961038961039,
+     "conf_cov": 0.9309090909090909,
+     "conf_width": 136.2173309326172,
+     "conf_cov_T1DM": 0.9309090909090909,
+     "conf_cov_T2DM": NaN,
+     "seconds": 2.5
+    },
+    "transformer": {
+     "effect": -2.0806229749407086,
+     "share_wrong_sign": 1.0,
+     "effect_T1DM": -2.0806229749407086,
+     "effect_T2DM": NaN,
+     "rmse": 38.390865325927734,
+     "raw_cov": 0.5838961038961039,
+     "conf_cov": 0.9148051948051948,
+     "conf_width": 135.12879943847656,
+     "conf_cov_T1DM": 0.9148051948051948,
+     "conf_cov_T2DM": NaN,
+     "seconds": 27.7
+    },
+    "diffusion": {
+     "effect": -2.6603254150390625,
+     "share_wrong_sign": 0.9853333333333333,
+     "effect_T1DM": -2.6603254150390625,
+     "effect_T2DM": NaN,
+     "rmse": 38.89025115966797,
+     "raw_cov": 0.8623376623376623,
+     "conf_cov": 0.9246753246753247,
+     "conf_width": 94.66509246826172,
+     "conf_cov_T1DM": 0.9246753246753247,
+     "conf_cov_T2DM": NaN,
+     "seconds": 30.2
+    }
+   },
+   "n_windows": {
+    "train": 5627,
+    "calib": 1957,
+    "test": 1925,
+    "probe": 1500
+   }
+  },
+  {
+   "seed": 7,
+   "raw_association": 0.9289941268008225,
+   "models": {
+    "cvae": {
+     "effect": 0.04479018816266741,
+     "share_wrong_sign": 0.358,
+     "effect_T1DM": 0.04479018816266741,
+     "effect_T2DM": NaN,
+     "rmse": 48.465545654296875,
+     "raw_cov": 0.8675925925925926,
+     "conf_cov": 0.8773148148148148,
+     "conf_width": 113.54668426513672,
+     "conf_cov_T1DM": 0.8773148148148148,
+     "conf_cov_T2DM": NaN,
+     "seconds": 10.1
+    },
+    "ar_twin": {
+     "effect": 0.21908554345993766,
+     "share_wrong_sign": 0.0,
+     "effect_T1DM": 0.21908554345993766,
+     "effect_T2DM": NaN,
+     "rmse": 47.877342224121094,
+     "raw_cov": 0.8671296296296296,
+     "conf_cov": 0.8703703703703703,
+     "conf_width": 109.04500579833984,
+     "conf_cov_T1DM": 0.8703703703703703,
+     "conf_cov_T2DM": NaN,
+     "seconds": 10.4
+    },
+    "point_mlp": {
+     "effect": 2.919890778895787,
+     "share_wrong_sign": 0.114,
+     "effect_T1DM": 2.919890778895787,
+     "effect_T2DM": NaN,
+     "rmse": 43.20418930053711,
+     "seconds": 3.7
+    },
+    "gauss_mlp": {
+     "effect": 2.490091389392671,
+     "share_wrong_sign": 0.096,
+     "effect_T1DM": 2.490091389392671,
+     "effect_T2DM": NaN,
+     "rmse": 43.00495910644531,
+     "raw_cov": 0.5467592592592593,
+     "conf_cov": 0.8634259259259259,
+     "conf_width": 127.05613708496094,
+     "conf_cov_T1DM": 0.8634259259259259,
+     "conf_cov_T2DM": NaN,
+     "seconds": 5.2
+    },
+    "transformer": {
+     "effect": 0.1181098135085333,
+     "share_wrong_sign": 0.3993333333333333,
+     "effect_T1DM": 0.1181098135085333,
+     "effect_T2DM": NaN,
+     "rmse": 43.03783416748047,
+     "raw_cov": 0.5467592592592593,
+     "conf_cov": 0.8629629629629629,
+     "conf_width": 129.52401733398438,
+     "conf_cov_T1DM": 0.8629629629629629,
+     "conf_cov_T2DM": NaN,
+     "seconds": 33.6
+    },
+    "diffusion": {
+     "effect": 1.9520038958594912,
+     "share_wrong_sign": 0.0006666666666666666,
+     "effect_T1DM": 1.9520038958594912,
+     "effect_T2DM": NaN,
+     "rmse": 43.713314056396484,
+     "raw_cov": 0.8199074074074074,
+     "conf_cov": 0.9078703703703703,
+     "conf_width": 103.89558410644531,
+     "conf_cov_T1DM": 0.9078703703703703,
+     "conf_cov_T2DM": NaN,
+     "seconds": 30.9
+    }
+   },
+   "n_windows": {
+    "train": 6248,
+    "calib": 1101,
+    "test": 2160,
+    "probe": 1500
+   }
+  }
+ ]
+}
