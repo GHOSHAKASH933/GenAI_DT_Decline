@@ -463,7 +463,7 @@ Section~\ref{subsec:effect} attributed part of the shortfall to the generative a
 
 
 \subsection{Do other model families share the shortfall?}\label{subsec:families}
-\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig12_generality.png}\caption{Share of the true insulin effect recovered by six model families trained on observational, randomised-dose and titrated-dose records (main simulator). The dashed line marks the correct value of 1. Error bars are bootstrap 95\% intervals over seeds.}\label{fig:families}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig7_generality.png}\caption{Share of the true insulin effect recovered by six model families trained on observational, randomised-dose and titrated-dose records (main simulator). The dashed line marks the correct value of 1. Error bars are bootstrap 95\% intervals over seeds.}\label{fig:families}\end{figure}
 \begin{table}[t]
 \centering
 \footnotesize
@@ -544,7 +544,7 @@ On UVA/Padova the estimator found only 0.08 to 0.19 of the reference effect, in 
 
 \section{Replication on the UVA/Padova simulator}\label{sec:uva}
 
-\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig7_uva.png}\caption{UVA/Padova replication. (a) Share of the true dose-response recovered by each model and training set; the dashed line marks the correct value. (b) Time below 70 mg/dL in closed loop (matched condition). Error bars are bootstrap 95\% intervals over seeds.}\label{fig:uva}\end{figure}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig7_generality_uva.png}\caption{UVA/Padova replication. (a) Share of the true dose-response recovered by each model and training set; the dashed line marks the correct value. (b) Time below 70 mg/dL in closed loop (matched condition). Error bars are bootstrap 95\% intervals over seeds.}\label{fig:uva}\end{figure}
 \begin{table}[t]
 \centering
 \small
@@ -1299,5 +1299,104 @@ Gibbs, I.; Candès, E.; Tibshirani, R. Calibrated prediction intervals for time 
 O. Sery, N. Lutsker, A. Sergazinov, et al., GluFormer: A foundation model for continuous glucose monitoring with uncertainty quantification, Nature Medicine (2025). \url{https://doi.org/10.1038/s41591-025-09925-9}.
 
 \end{thebibliography}
+
+\appendix
+\section{Figure Captions}\label{sec:figures}
+
+% Figure 1: Treatment-effect recovery
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{fig1_treatment_effect.png}
+    \caption{(a) Treatment-effect recovery: proportion of true insulin effect learned by each model. (b) Absolute sensitivity: learned slope vs true value (horizontal line). CVAE twins trained on observational records learn only 14\% of true effect.}
+    \label{fig:treatment-effect}
+\end{figure}
+
+% Figure 2: Calibration assessment
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{fig2_calibration.png}
+    \caption{(a) Interval coverage vs nominal 90\% target. (b) Interval width comparison. CVAE twins are well-calibrated (0.887 empirical coverage) despite learning only 14\% of true effect.}
+    \label{fig:calibration}
+\end{figure}
+
+% Figure 3: Closed-loop control
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{fig3_closed_loop.png}
+    \caption{Closed-loop control results: time in range (top) and time below 70 mg/dL (\%) (bottom) under observational and shifted glucose conditions. Ungated twin causes 37.5\% time below range; dual gate reduces to 6.8\%.}
+    \label{fig:closed-loop}
+\end{figure}
+
+% Figure 4: Prediction and edge deployment
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{fig4_prediction_edge.png}
+    \caption{(a) 2-hour forecast RMSE vs baseline models. (b) Edge AI metrics: latency speed-up, parameter reduction, and accuracy delta.}
+    \label{fig:prediction-edge}
+\end{figure}
+
+% Figure 5: Action-support gate threshold
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{fig5_action_support.png}
+    \caption{Admissibility profile: percentage of contexts with action support under each training regime. Doses exceeding 5U are declined by the gate.}
+    \label{fig:action-support}
+\end{figure}
+
+% Figure 6: Real-data analysis
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{fig6_real_data.png}
+    \caption{Real data analysis: (a) Insulin effect estimation from routine care records. (b) Model family comparison on real cohorts.}
+    \label{fig:real-data}
+\end{figure}
+
+% Figure 7: Generality and UVA replication
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{fig7_generality_uva.png}
+    \caption{(a) Model family comparison: share of true dose-response recovered. (b) UVA/Padova replication: effect recovery and closed-loop control.}
+    \label{fig:generality-uva}
+\end{figure}
+
+% Figure 8: Mechanism ablation
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{fig8_mechanism.png}
+    \caption{Mechanism ablation: latent variable dimensionality impact on treatment effect recovery from observational vs randomised data. CVAE twins with larger latent learn more from routine care.}
+    \label{fig:mechanism}
+\end{figure}
+
+% Figure 9: Sensitivity analysis
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{fig9_sensitivity.png}
+    \caption{Sensitivity analysis: gate threshold impact on (a) time below range and (b) correction insulin. Varying $s_{min}$ and $\alpha$ parameters.}
+    \label{fig:sensitivity}
+\end{figure}
+
+% Figure 10: Mixing analysis
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{fig10_mixing.png}
+    \caption{Randomised data mixing: (a) Treatment effect recovery vs fraction of randomised training data. (b) Four-hour regret of chosen dose.}
+    \label{fig:mixing}
+\end{figure}
+
+% Figure 11: Alternative gates comparison
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{fig11_gates.png}
+    \caption{Comparison of alternative gate methods: (a) AUROC for flagging off predictions. (b) Closed-loop time below 70 mg/dL when combined with conformal gate.}
+    \label{fig:gates}
+\end{figure}
+
+% Figure 12: Generality across model families
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{fig7_generality.png}
+    \caption{Share of true insulin effect recovered by each model family on main and UVA/Padova simulators across training regimes.}
+    \label{fig:generality}
+\end{figure}
 
 \end{document}
