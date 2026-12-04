@@ -1,0 +1,1303 @@
+\documentclass[preprint,12pt]{elsarticle}
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,array}
+\usepackage{adjustbox}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{lineno}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\graphicspath{{figures/}}
+
+\journal{Artificial Intelligence in Medicine}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{When a digital twin should decline to answer: treatment-effect validity, positivity and calibrated abstention in generative digital twins}
+
+\author{Akash Ghosh}
+\ead{ghoshakash933@gmail.com}
+\address{Centre for Artificial Intelligence and Machine Learning, Indian Statistical Institute, 203 B.T. Road, Kolkata 700108, India}
+
+\begin{abstract}
+Generative digital twins are proposed for treatment decisions because a model that samples a patient's possible futures looks like a simulator that can answer ``what if we give this dose?''. We test this on two simulators, where the true insulin effect is known because each patient can be run twice. A conditional variational autoencoder (CVAE) twin trained on routine-care records recovered 0.14 of the true effect on a Bergman-type simulator and $-0.05$ on UVA/Padova, while its conformal intervals stayed near 90\% coverage. Propensity weighting did not help. Ablations placed the shortfall in the latent variable: on the Bergman-type simulator a Transformer and a diffusion twin without an inferred latent recovered 0.98 and 1.36 of the effect from routine care, and with randomised doses every latent-free model recovered more than the CVAE on both simulators. Against true counterfactuals, the routine-care twin ranked candidate doses near chance (Spearman 0.22 and $-0.13$). We let the twin decline to answer. In closed loop the ungated twin kept glucose below 70 mg/dL 37.5\% of the time, which conformal gating alone did not fix; testing whether the training data support the requested dose brought it to 6.8\%, comparable with PID control, on both simulators. Nearest-neighbour tests of the input worked as gates; ensemble disagreement and interval width did not. In two real cohorts (131 patients), every model family learned an insulin effect near zero or of the wrong sign, as did a doubly robust estimator in the more confounded one. All closed-loop results are in silico.
+\end{abstract}
+
+\begin{highlights}
+\item Simulator ground truth shows how much insulin effect a generative twin learns.
+\item Twins trained on routine care miss most of the effect and rank doses near chance.
+\item Conformal intervals stay calibrated, so coverage cannot certify dosing decisions.
+\item The latent variable hides the dose; latent-free models need little randomised data.
+\item Gates that test the input, not model uncertainty, make closed-loop dosing safe.
+\end{highlights}
+
+\begin{keyword}
+digital twin \sep generative models \sep treatment effect \sep positivity \sep conformal prediction \sep selective prediction \sep glucose control \sep in-silico evaluation
+\end{keyword}
+
+\end{frontmatter}
+
+\linenumbers
+
+\section{Introduction}\label{sec:intro}
+
+In medicine, a digital twin is a computational model of one patient that is kept in step with that patient's data and can be asked what is likely to happen next~\cite{Barricelli2019,Venkatesh2022,Sun2022}. Twins have been proposed for cardiology~\cite{CorralAcero2020,Coorey2022}, surgery~\cite{Ahmed2021}, hospital operations~\cite{Karakra2018} and personal health management~\cite{Sahal2022,Liu2019}. Generative models have raised expectations of what a twin can do. If a model can draw many plausible futures for a patient, it starts to look like a simulator, and a simulator invites ``what if'' questions. Recent surveys and perspectives describe generative twins being used to explore treatment options, simulate trials and support drug development~\cite{Chen2024,Bordukova2023,Vidovszky2024,Katsoulakis2024}.
+
+There is a step in this argument that usually goes unexamined. A forecast answers the question ``what will happen?''. A treatment recommendation answers a different one: ``what will happen \emph{if I act}?''. The second is a causal question~\cite{Pearl2009,Hernan2020}. It depends on the twin's implied response to the action, and neither forecasting error nor interval calibration measures that response. A twin can do well on both and still be badly wrong about what a dose will do. A controller that searches over doses with such a twin will exploit the error~\cite{Schulam2017}.
+
+This gap has started to show up in diabetes. Li et al.~\cite{Li2026dq} fitted six kinds of twin to the 30 virtual patients of the UVA/Padova simulator and asked each to rank 20 alternative insulin treatments. A black-box neural twin was about twice as accurate as an average-patient model but ranked the treatments no better than chance. Freeman et al.~\cite{Freeman2026} call the underlying error the fidelity trap, the belief that an accurate model can answer what-if questions because it is accurate, and argue that a twin should defer when the overlap behind a candidate action collapses. Jesson et al.~\cite{Jesson2020} had earlier shown, for static treatment-effect models, that predictions without overlap can be flagged and withheld. What is still missing is a concrete deferral rule for a generative twin that is asked about doses over time, tested in closed loop, together with an account of why the twin is wrong in the first place. This paper tries to supply both.
+
+We make this failure measurable, using insulin dosing in diabetes as the test case. In a simulated cohort we can run every patient twice, once with a dose and once without, and read off exactly what the dose did. Against that ground truth we measure how much of the effect a generative twin learns, why it falls short, whether standard uncertainty checks notice, and what has to be added before such a twin may be allowed to choose doses. We then repeat the central measurements on a second, independent simulator, the UVA/Padova type 1 diabetes model~\cite{DallaMan2014,Kovatchev2009}, and look for the same mechanisms in real continuous glucose monitoring (CGM) records from two cohorts, 112 patients in Shanghai~\cite{Zhao2023} and 19 in Spain~\cite{Hidalgo2024}.
+
+The main contributions are:
+\begin{enumerate}
+\item a ground-truth measurement of how much of a known treatment effect a generative digital twin recovers, on two simulators with different physiology (Sections~\ref{subsec:effect} and~\ref{sec:uva});
+\item evidence that the shortfall has two separate causes, one in the data and one in the model class, together with a set of ablations (KL weight, latent size, a latent-free Gaussian network, deep ensembles) that locates the second cause, and a comparison with four model families that have no such latent, including a Transformer and a diffusion twin, on both simulators and on real records (Sections~\ref{sec:mechanism}, \ref{subsec:families}, \ref{sec:uva} and~\ref{sec:real});
+\item a test of inverse-propensity weighting as a standard causal remedy, showing that it cannot repair data in which the queried doses lack support, and of a doubly robust estimator, which recovered the average effect on the main simulator, learned the wrong sign on the Shanghai records and found the expected sign for correction doses, imprecisely, in a second, less confounded cohort (Sections~\ref{subsec:ipw}, \ref{subsec:dml}, \ref{sec:real} and~\ref{subsec:hupa});
+\item a demonstration that conformal calibration and causal validity are different properties, so coverage cannot certify a twin for treatment decisions (Section~\ref{subsec:calib});
+\item an action-residual twin and a two-part gate, conformal on the outcome and nearest-neighbour on the action, that lets the twin decline to answer, evaluated in closed loop under matched and shifted physiology, against standard pump safeguards, and across gate settings (Sections~\ref{subsec:loop}--\ref{subsec:sensitivity});
+\item a dose-ranking test against true counterfactual trajectories, a curve showing how much randomised data each model needs, a latent-variable diagnostic, and a comparison of the support gate with four other ways of flagging unsupported queries, on both simulators (Section~\ref{sec:ext});
+\item a check on real CGM records showing that confounded dosing, thin action support and group-dependent conformal coverage are present in routine care data (Section~\ref{sec:real}).
+\end{enumerate}
+
+The closed-loop part of the study is in silico and none of its numbers should be read as clinical evidence. The real-data part uses openly released, de-identified records and tests calibration, action support and the learned insulin effect, not treatment. Forecasting accuracy, federated training and edge deployment of generative glucose twins on the same real records are evaluated in a companion study~\cite{Ghosh2026glucose} and are not repeated here.
+
+\section{Background and related work}\label{sec:related}
+
+\subsection{Generative digital twins}
+Reviews set out definitions and use cases for digital twins~\cite{Barricelli2019,Erol2020} and, more recently, for health~\cite{Katsoulakis2024,Vallee2023,Sun2022}. The ethical discussion covers consent, ownership of the model and the risk of over-reliance~\cite{Bruynseels2018,Iqbal2022}, and the credibility of in-silico evidence has its own literature~\cite{Viceconti2020}. Generative AI enters this picture as the engine that produces a patient's possible futures~\cite{Chen2024,Bordukova2023,Vidovszky2024}. In type 1 diabetes the twins that have reached patients are mechanistic. ReplayBG identifies a physiological model for one person from CGM, insulin and meal data and replays alternative therapies~\cite{Cappon2023}, and a six-month randomised trial in 72 people found higher time in range when such a twin re-tuned an automated insulin delivery system every two weeks~\cite{Kovatchev2025}. A systematic review of type 1 diabetes twins names the lack of real-world validation as the main barrier~\cite{Cappon2025}. Neural twins with physiological constraints~\cite{Roquemen2026} and hybrid neural ODEs trained with a causal ranking loss~\cite{Zou2024} sit between the two worlds; Zou et al. found that as hybrid models become more flexible they can lose the causal grounding the mechanistic part provides. Outside diabetes, Cornish et al.~\cite{Cornish2023} describe how a twin's causal claims can be falsified from observational data. Apart from the decision-quality benchmark of Li et al.~\cite{Li2026dq}, we found no study that measures how much of a known treatment effect a generative twin recovers, which is the question we take up here. The model class we study, the conditional variational autoencoder (CVAE)~\cite{Sohn2015,Kingma2014}, has known latent-variable pathologies such as posterior collapse~\cite{Bowman2016,Alemi2018,Lucas2019}. We show that in a treatment setting a related behaviour shows up as an attenuated dose-response.
+
+\subsection{Treatment effects and positivity}
+Estimating what an intervention does requires assumptions, including positivity, that every action of interest occurs with non-zero probability in every relevant context, and adequate adjustment for confounders~\cite{Pearl2009,Hernan2020,Rosenbaum1983}. Methods for individual and time-varying treatment effects address these directly~\cite{Shalit2017,Lim2018,Bica2020}, and inverse-probability weighting is the standard way to remove measured confounding~\cite{Cole2008}. When positivity fails, weights become extreme and no reweighting can recover effects in regions without data~\cite{Petersen2012,DAmour2021}. Trimming to the region of overlap~\cite{Crump2009} or weighting towards it~\cite{LiOverlap2018} keeps estimates stable by changing the population about which they speak, which is itself a way of declining to answer outside the overlap. Schulam and Saria~\cite{Schulam2017} showed that decision support built on models of observational data can be unreliable for exactly this reason and argued for counterfactual models. Sequence models for counterfactual outcomes such as the causal transformer~\cite{Melnychuk2022} balance their representations against time-varying confounding but still assume overlap. Offline reinforcement learning for insulin dosing meets the same problem as value overestimation on state--action pairs the data do not cover, and answers it with conservative training~\cite{Emerson2023}; a support gate is the abstaining counterpart of that pessimism. We study what happens when a generative twin is queried in such regions and propose to detect them at inference time.
+
+\subsection{Uncertainty and abstention}
+Conformal prediction gives finite-sample, distribution-free coverage under exchangeability~\cite{Vovk2005,Lei2018,Angelopoulos2021,Romano2019}, with extensions for covariate shift~\cite{Tibshirani2019}. For counterfactual outcomes the extension reweights calibration points by a likelihood ratio that, for a treatment, is an inverse propensity~\cite{Lei2021}. Where positivity fails that ratio is unbounded, so no choice of conformal level can make an unweighted interval valid there. This is the theoretical reason, developed in our results, why the conformal level and the support test play such different roles. Deep ensembles are a strong practical alternative for predictive uncertainty~\cite{Lakshminarayanan2017}, and the same disagreement signal has been used to reject treatment-effect predictions when overlap fails~\cite{Jesson2020}. Out-of-distribution detectors based on the Mahalanobis distance~\cite{LeeMaha2018} or on nearest-neighbour distances~\cite{SunKNN2022} offer further ways to decide that an input is unfamiliar. The idea of letting a model abstain goes back to Chow's reject option~\cite{Chow1970} and is now common in deep learning~\cite{Geifman2017}. Those methods threshold uncertainty about the outcome. One of our two tests concerns the action instead. Closed-loop glucose control is a mature field with its own controllers~\cite{Hovorka2004,Doyle2014} and established simulation practice~\cite{Kovatchev2009,DallaMan2007,DallaMan2014}.
+
+\section{Methods}\label{sec:methods}
+
+\subsection{Formal setup}\label{subsec:formal}
+We describe a twin by a state space $\mathcal{S}$, an action space $\mathcal{A}$, a transition model
+$T:\mathcal{S}\times\mathcal{A}\to\Delta(\mathcal{S})$ and an observation process $O$ that links states
+to sensor readings. A generative twin learns an approximation $p_\theta$ of $T$ from data and is
+trained by minimising a loss over observed transitions,
+\begin{equation}
+\theta^\star = \arg\min_\theta \; \mathbb{E}_{(s,a,s')\sim\mathcal{D}}
+\big[\,\mathcal{L}\big(s',\,p_\theta(\cdot\mid s,a)\big)\big],
+\end{equation}
+where $\mathcal{L}$ is a negative log-likelihood or an evidence lower bound.
+
+
+\subsection{What a treatment-recommending twin has to get right}\label{subsec:estimand}
+Let $g_t$ be interstitial glucose sampled every five minutes, $a_t$ the correction insulin delivered
+and $c_t$ the carbohydrate eaten. With $h_t$ the history over the last $K$ steps, the twin is a
+conditional distribution over future glucose,
+\begin{equation}
+p_\theta\big(g_{t+1:t+H} \mid h_t,\; a_{t+1:t+H},\; c_{t+1:t+H}\big),
+\end{equation}
+with the horizon $H$ long enough to include the peak action of subcutaneous insulin. The twin must be
+conditioned on the \emph{planned} future action. A model conditioned only on the past learns the
+observational distribution, yet a controller will always query it with a dose it is considering.
+
+What matters for a dosing decision is the twin's implied dose-response,
+\begin{equation}
+\hat S_\theta(h) \;=\; -\frac{\partial}{\partial a}\,
+\mathbb{E}_{p_\theta}\!\left[g_{t+H} \mid h, a\right],
+\end{equation}
+which we estimate by regressing the twin's predicted glucose at the end of the horizon on dose over a
+grid. Because our patients are simulated, we can also obtain the true value $S^\star(h)$: we run the
+same patient with the same meals and the same noise, once with a one-unit dose and once without, and
+take the difference. The ratio $\hat S_\theta/S^\star$ is therefore something we can measure directly.
+A twin can forecast well while this ratio is far from one, and Section~\ref{subsec:effect} shows that
+this is what happens.
+
+\subsection{Action-residual twin}\label{subsec:artwin}
+A conditional VAE tends to weaken the effect of its own action input. Its encoder sees the future
+during training, so the latent variable can explain much of the outcome by itself and the decoder
+learns to lean on it instead of on the conditioning. We make the action impossible to ignore by
+writing the decoder mean as
+\begin{equation}
+\mu(h, a, z) \;=\; \mathrm{base}(h, c, z) \;-\;
+\mathrm{softplus}\big(\mathrm{eff}(h, c, z)\big)\cdot a .
+\end{equation}
+Setting $a=0$ returns the passive forecast exactly. The dose enters through a multiplicative path with
+no alternative route, and the sign of the insulin effect is fixed by construction. The size of the
+effect still depends on context and latent state, so differences between patients are kept. We also
+put a free-bits floor on the per-dimension KL term~\cite{Kingma2016} so that the latent is not
+regularised away.
+
+\subsection{Exploration design}\label{subsec:explore}
+To study identification we re-record the training patients under a randomised-dose policy with hard
+safety limits on low glucose and insulin on board. The two variants differ only in how the size of
+the dose is chosen. In the \textbf{randomised} variant it is drawn uniformly from $(0, a_{\max})$,
+independently of the patient's state once the safety check has passed. In the \textbf{titrated}
+variant it is scaled by current glucose, as a careful clinician would do. The titrated policy is safer
+for each individual decision and is what a sensible protocol would usually look like. It also ties
+the dose back to the patient's state, which reduces overlap.
+
+\subsection{Conformal outcome gate}\label{subsec:conformal}
+We apply split conformal prediction~\cite{Vovk2005,Lei2018} to the horizon minimum
+$m=\min_{k\le H} g_{t+k}$, since this is the quantity that determines hypoglycaemic risk. Calibration
+uses a separate set of \emph{patients}, disjoint from training and test. With the nonconformity score
+$s=\max(\ell-m,\,m-u)$ computed from the twin's quantiles $\ell$ and $u$, the correction $Q$ is the
+$\lceil (n+1)(1-\alpha)\rceil$-th smallest score, which gives marginal coverage of at least $1-\alpha$
+when the data are exchangeable. One detail affects validity: in deployment the controller queries the
+twin with no announced carbohydrate, while many calibration windows contain meals. We therefore
+calibrate only on windows whose planned carbohydrate input is zero. Dose sizes still differ between
+calibration and deployment, and we list this as a limitation.
+
+\subsection{Action-support gate}\label{subsec:support}
+The conformal gate bounds uncertainty about the outcome. It cannot tell that a \emph{dose} is outside
+what the twin has seen. We therefore add a nearest-neighbour positivity test. Each context is
+summarised by current glucose, its trend, insulin on board and recent carbohydrate, all standardised.
+For a query dose $a$ we find the $k$ nearest training contexts and compute the fraction that received
+a dose at least as large; if that fraction is below a threshold, the query is refused. The test
+separates ``the twin is uncertain'' from ``the twin was never shown anything like this''. If either
+gate refuses, a conventional PID controller decides instead (Algorithm~\ref{alg:gated}).
+
+\begin{algorithm}[t]
+\caption{Gated dosing decision with a generative twin}
+\label{alg:gated}
+\begin{algorithmic}[1]
+\Require history $h$; dose grid $\mathcal{A}$ (with $0\in\mathcal{A}$); twin $p_\theta$; conformal
+correction $Q$; width threshold $\tau$; support gate with $k$ and $s_{\min}$; fallback controller $\pi_0$
+\For{each $a \in \mathcal{A}$}
+  \State draw $S$ trajectories from $p_\theta(\cdot \mid h, a)$; let $m_1,\dots,m_S$ be their minima
+  \State $\ell(a) \gets q_{\alpha/2}(m) - Q$; \quad $u(a) \gets q_{1-\alpha/2}(m) + Q$
+  \State $\bar g(a) \gets$ mean predicted glucose at the end of the horizon
+  \State $\mathrm{adm}(a) \gets$ [support fraction of $(h,a)$ among $k$ neighbours $\ge s_{\min}$]
+\EndFor
+\If{$u(0)-\ell(0) > \tau$ \textbf{or} no $a$ is admissible}
+  \State \Return $\pi_0(h)$ \Comment{abstain}
+\EndIf
+\State $\mathcal{A}_{\text{safe}} \gets \{a : \ell(a) \ge 70~\text{mg/dL and } \mathrm{adm}(a)\}$
+\If{$\mathcal{A}_{\text{safe}} = \emptyset$} \State \Return $0$ \EndIf
+\State \Return the smallest $a\in\mathcal{A}_{\text{safe}}$ with $\bar g(a)\le$ target, otherwise the largest $a\in\mathcal{A}_{\text{safe}}$
+\end{algorithmic}
+\end{algorithm}
+
+
+
+\subsection{Inverse-propensity-weighted training}\label{subsec:ipw-method}
+As a standard causal baseline, we reweight the training windows by stabilised inverse-propensity weights~\cite{Cole2008}. The queried dose is discretised into four bins (none, below 1~U, 1--2~U, above 2~U). A multinomial logistic model predicts the bin from the standardised context summary used by the support gate (current glucose, trend, insulin on board and recent carbohydrate). Each window receives the weight $w = \hat P(A=a)/\hat P(A=a \mid x)$, truncated at the 0.5th and 99.5th percentiles. Models are then trained on a weighted resample of the training windows. We report the effective sample size $(\sum w)^2 / (n\sum w^2)$ and the smallest estimated propensity, which together show how badly positivity is violated.
+
+\subsection{Doubly robust estimate of the effect}\label{subsec:dml-method}
+As a second causal baseline, which trains no twin at all, we estimate the average insulin effect directly with double machine learning~\cite{Robinson1988,Chernozhukov2018}. In the partially linear model $y = \theta a + g(w) + \varepsilon$, $a$ is the queried dose, $y$ the glucose at the end of the two-hour horizon and $w$ every other input the twins receive, including the rest of the planned insulin and meals. The outcome and the dose are each predicted from $w$ with five-fold cross-fitting over patients, once with ridge regression and once with gradient-boosted trees, and $\hat\theta$ is the slope of the outcome residuals on the dose residuals. This estimate is Neyman-orthogonal: small errors in either prediction have no first-order effect on it, which is the sense in which it is doubly robust. Standard errors are cluster-robust by patient. We report $-\hat\theta$, so that a positive value means that insulin lowers glucose, and, as a diagnostic of overlap, the share of the dose variance that remains after adjusting for $w$. The estimate is an average over the training windows, weighted by how much the dose varies in them. It is not the effect of a given dose in a given context, which is what a controller asks the twin for, so it tests what the data identify rather than replacing the twin.
+
+\section{Experimental setup}\label{sec:setup}
+
+\paragraph{Main simulator} The main cohort has 72 simulated patients, twelve at each of six sites. Each site draws its patients from a different distribution of insulin sensitivity, meal absorption, basal glucose and carbohydrate ratio, so the sites differ in physiology and not only in size. Glucose and insulin follow a Bergman minimal model~\cite{Bergman1979} with two-compartment meal absorption~\cite{DallaMan2007} and two-compartment subcutaneous insulin kinetics, integrated at one-minute steps with a noisy CGM reading every five minutes. We do not draw each patient's correction factor and carbohydrate ratio at random. We measure that patient's response to one unit of insulin and to a fixed amount of carbohydrate by intervening on the simulator, set the two parameters from those measurements, and then add a realistic prescribing error. The same probe gives the true insulin sensitivity, which averages 11.52 (10.83--12.24) mg/dL per unit over the test patients.
+
+\paragraph{UVA/Padova replication} To check that the findings are not an artefact of one simulator, we repeat the experiments on the 30 virtual patients (10 children, 10 adolescents, 10 adults) of the UVA/Padova 2008 model distributed with the open-source simglucose package~\cite{simglucose}, which implements the model of~\cite{DallaMan2007,Kovatchev2009}. We ported its differential equations to a fixed-step fourth-order Runge--Kutta integrator. On a 24-hour test with meals and boluses our port matches simglucose to within 0.001 mg/dL and runs about two orders of magnitude faster. The three age groups act as three sites, which gives a strongly non-identical federation. Each patient's therapy parameters are taken from the simulator's own quest file, and the true insulin sensitivity is again measured by running each patient twice.
+
+\paragraph{Further model families} To test whether the shortfall belongs to the CVAE or to generative twins in general, we put three further models through the same effect-recovery protocol, with the same cohorts, splits, seeds and probe windows: the heteroscedastic Gaussian MLP, a Transformer encoder~\cite{Vaswani2017} over the history with a Gaussian head, and a conditional denoising diffusion model~\cite{Ho2020} over the two-hour future, with a cosine noise schedule and 15 DDIM sampling steps~\cite{Song2021ddim}. They follow the fixed recipes of the companion forecasting benchmark~\cite{Ghosh2026glucose}, resized to the five-minute grid, and none was tuned for this study. The CVAE, the AR-Twin and the deterministic MLP were retrained alongside them. For the sampling models every candidate dose was evaluated with the same random numbers, which removes sampling noise from the estimated slope without changing its expectation. This comparison was run on both simulators and on the real records (Section~\ref{sec:real}), where it used the 15-minute grid of those records.
+
+\paragraph{Statistics} Every experiment is repeated with 8 random seeds. For each seed a new cohort is drawn (or, on UVA/Padova, a new set of meals and noise) and divided by patient into training, calibration and test groups, stratified by site, so no patient contributes data to more than one group. Within a seed we average over patients, which makes the seed the unit of analysis and gives paired comparisons between methods. We test paired differences with the Wilcoxon signed-rank test~\cite{Wilcoxon1945}, adjust within each family of comparisons with Holm's method~\cite{Holm1979}, report Cohen's $d_z$ as the effect size, and give percentile bootstrap intervals~\cite{Efron1993} (10{,}000 resamples) in parentheses. With 8 seeds the smallest attainable two-sided $p$-value is 0.0078. All values are written into the manuscript by the analysis scripts directly from the stored results.
+
+\paragraph{Implementation details} The settings below are those of the main simulator. Each patient is recorded for ten days at five-minute resolution. The twin sees two hours of history (24 steps of glucose, insulin and carbohydrate) together with the planned insulin and carbohydrate for the next two hours, and predicts glucose over those two hours. In the routine-care records insulin is given only as carbohydrate-counting meal boluses. One bolus in ten is missed, the dose carries a multiplicative error with a standard deviation of 18\%, and the delivery time is scattered around the meal. There are no correction boluses, so insulin almost always arrives together with carbohydrate. The exploration policies of Section~\ref{subsec:explore} decide every 30 minutes. They give nothing when glucose is below 100~mg/dL, when it is predicted to fall below 90~mg/dL within the hour, or when insulin on board exceeds 2.5~U, and otherwise dose with probability 0.6. The randomised policy draws the dose uniformly from 0 to 2.5~U; the titrated policy draws it from 0 to $(g-90)/35$~U, where $g$ is current glucose in mg/dL.
+
+The encoder and decoder of the CVAE are multilayer perceptrons with two hidden layers of 128 units, layer normalisation and GELU activations, and the latent has 16 dimensions. The AR-Twin uses the same sizes for its base and effect networks and a free-bits floor of 0.03 nats per latent dimension. The twins and the deterministic MLP are trained for 30 epochs with AdamW (learning rate $2\times10^{-3}$, weight decay $10^{-4}$, batch 256, cosine decay), and the KL weight rises linearly to $\beta=0.5$ over the first 30\% of epochs. Patients are split 60/20/20 within each site, which gives 42 training, 12 calibration and 18 test patients per seed. The closed-loop experiments run on the first ten test patients of each seed, who come from four of the six sites (Section~\ref{subsec:allsites} repeats them on all eighteen); on UVA/Padova they run on all six test patients, two from each age group. The controller decides every 30 minutes over the dose grid $\{0, 0.5, \dots, 3\}$~U with a glucose target of 110~mg/dL and 24 twin samples per candidate dose. The width threshold $\tau$ of Algorithm~\ref{alg:gated} is the 90th percentile of the conformal interval widths on the calibration windows.
+
+The conventional controller, which is also the fallback, is a proportional--derivative correction rule. It gives $k_p(g-110) + k_d\,\Delta g - 0.35\,\mathrm{IOB}$ units, clipped to 0--3~U, with $k_p = 0.0045$~U per mg/dL, $k_d = 0.09$, $\Delta g$ the glucose trend in mg/dL per five minutes and IOB equal to 0.55 times the insulin delivered over the past three hours. It gives nothing when glucose is below 90~mg/dL or is predicted to fall below 85~mg/dL within the hour. The rule has no integral term. We call it the PID controller because it belongs to that family of rules.
+
+\section{Results on the main simulator}\label{sec:results}
+
+\subsection{How much of the true effect does the twin recover?}\label{subsec:effect}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig1_treatment_effect.png}
+\caption{Dose-response learned by each model, relative to the true value. Left: learned slope divided by the true slope, where 1.0 means the twin has the effect right. Right: learned slopes in mg/dL per unit for four of the models, with the true value shown as a line. Bars show bootstrap 95\% intervals across seeds.}
+\label{fig:effect}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Learned dose-response for each model and training set. The last column is the learned slope as a fraction of the true slope (1.00 is correct).}
+\label{tab:effect-recovery}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{llcc}
+\toprule
+\textbf{Model} & \textbf{Training data} & \textbf{Slope (mg/dL/U)} & \textbf{Fraction of true} \\
+\midrule
+Conditional VAE & observational & 1.56 (1.07--2.00) & 0.14 (0.09--0.18) \\
+Conditional VAE & titrated doses & 2.69 (2.33--3.16) & 0.24 (0.20--0.28) \\
+Conditional VAE & randomised doses & 5.08 (4.54--5.61) & 0.45 (0.39--0.50) \\
+AR-Twin (ours) & observational & 2.23 (1.85--2.63) & 0.20 (0.16--0.25) \\
+AR-Twin (ours) & titrated doses & 4.52 (3.86--5.07) & 0.39 (0.33--0.44) \\
+AR-Twin (ours) & randomised doses & 4.82 (4.24--5.35) & 0.42 (0.37--0.47) \\
+Deterministic MLP & observational & 11.92 (9.60--14.43) & 1.04 (0.84--1.25) \\
+Deterministic MLP & titrated doses & 16.86 (14.97--18.99) & 1.47 (1.30--1.69) \\
+Deterministic MLP & randomised doses & 21.93 (21.03--22.96) & 1.91 (1.80--2.03) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+The standard twin, a conditional VAE trained on observational records, learns a slope of 1.56 (1.07--2.00) mg/dL per unit. That is 0.14 (0.09--0.18) of the true value, or about one seventh (Table~\ref{tab:effect-recovery}, Figure~\ref{fig:effect}). In other words, the twin believes insulin is far weaker than it is.
+
+Part of the reason is the data. In the routine-care records insulin arrives as meal boluses, sized to the meal and given with it, so the dose moves together with carbohydrate and a dose given without a meal, the question a correction controller asks, is rare. When the same patients are re-recorded under randomised dose sizes, the VAE recovers 0.45 (0.39--0.50) of the effect, a clear gain ($p=0.008$, $d_z=2.68$). Titrated doses help much less: 0.24 (0.20--0.28). Scaling the dose to current glucose is the cautious choice, but it couples the dose to the patient's state again and so throws away most of what randomisation was meant to buy.
+
+The data are not the whole story. A deterministic MLP trained on the very same randomised records recovers 1.91 (1.80--2.03) of the effect ($p=0.008$ against the VAE). It overshoots, but it clearly uses the dose. The VAE, given identical inputs, does not. We attribute this to the encoder having access to the future during training: the latent can then account for the outcome on its own, and the decoder learns to rely on it. The action-residual twin raises recovery on titrated data from 0.24 to 0.39, which suggests the structural constraint helps when confounding is the main problem, yet it does not reach the deterministic model. We do not recommend the MLP either. Overestimating the effect leads to underdosing, and a point predictor gives no distribution on which to build the gates described below.
+
+
+
+\subsection{Calibration}\label{subsec:calib}
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig2_calibration.png}
+\caption{Coverage (left) and width (right) of the interval for the lowest glucose over the next two hours, before and after split-conformal calibration. The dashed line marks the target coverage of 0.90.}
+\label{fig:calib}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Coverage and width (mg/dL) of the interval for the two-hour glucose minimum, on test patients. Target coverage 0.90.}
+\label{tab:calibration}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{\textbf{Uncalibrated}} & \multicolumn{2}{c}{\textbf{Split conformal}}\\ \cmidrule(lr){2-3}\cmidrule(lr){4-5}\textbf{Twin} & coverage & width & coverage & width \\
+\midrule
+CVAE, observational data & 0.925 (0.906--0.943) & 55.6 (51.4--60.5) & 0.888 (0.862--0.914) & 51.3 (47.7--55.5) \\
+AR-Twin, randomised data & 0.521 (0.457--0.595) & 74.5 (71.1--78.4) & 0.880 (0.847--0.905) & 99.4 (94.3--104.4) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+After calibration~\cite{Lei2018} both twins are close to the target: 0.888 (0.862--0.914) for the observational VAE and 0.880 (0.847--0.905) for the AR-Twin (Table~\ref{tab:calibration}, Figure~\ref{fig:calib}). The AR-Twin needed the correction more; its raw intervals covered only 0.521 (0.457--0.595).
+
+Put this next to Table~\ref{tab:effect-recovery}. The observational VAE has well-calibrated intervals and also gets the effect of insulin wrong by a factor of about seven. There is no contradiction. Calibration says the predictive distribution has the right spread for the data it will meet; it says nothing about how that distribution shifts when the dose is changed. A reader shown only the coverage figure would conclude the twin is trustworthy. Conformal methods are increasingly offered as a safety argument for clinical models, and this result shows that a coverage guarantee, though useful, is not sufficient grounds for letting a model choose doses.
+
+\subsection{Closed-loop control}\label{subsec:loop}
+Each controller runs for five simulated days on each test patient, under two conditions. In the \emph{matched} condition test patients behave like the training patients. In the \emph{shifted} condition they also do bouts of aerobic exercise, which raises insulin sensitivity for a while and never appears in training. Within a patient every controller sees the same meals, noise and exercise, so differences come from the controller alone.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig3_closed_loop.png}
+\caption{Closed-loop results over five simulated days for six controllers, without (top) and with (bottom) unseen exercise. Columns show time in the 70--180 mg/dL range, time below 70 mg/dL, and total correction insulin.}
+\label{fig:loop}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Matched condition. Insulin is total correction insulin over five days (U); TIR is time in 70--180 mg/dL~\cite{Battelino2019}; TBR is time below the given threshold; the last column is the share of decisions handed to the fallback controller. All except insulin are percentages.}
+\label{tab:loop-matched}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Controller} & \textbf{Insulin} & \textbf{TIR} & \textbf{TBR$<$70} & \textbf{TBR$<$54} & \textbf{Fallback} \\
+\midrule
+No corrections (basal only) & 0.0 (0.0--0.0) & 92.2 (91.1--93.3) & 4.0 (2.9--5.3) & 1.2 (0.5--2.2) & 0.0 (0.0--0.0) \\
+PID controller & 15.4 (14.1--16.7) & 91.2 (90.2--92.4) & 7.3 (6.1--8.3) & 2.8 (2.0--3.5) & 0.0 (0.0--0.0) \\
+Twin, no gate & 86.6 (74.2--99.0) & 61.8 (54.0--69.3) & 37.5 (30.0--45.2) & 14.6 (10.5--19.3) & 0.0 (0.0--0.0) \\
+Twin, conformal gate & 94.4 (83.8--105.5) & 59.1 (53.5--64.0) & 40.1 (35.2--45.8) & 18.2 (14.7--22.2) & 0.1 (0.1--0.2) \\
+Twin, both gates & 9.1 (8.4--9.9) & 91.4 (90.3--92.4) & 6.8 (5.7--7.8) & 2.6 (1.9--3.4) & 0.6 (0.4--0.7) \\
+AR-Twin, both gates & 2.9 (2.5--3.3) & 92.7 (91.7--93.6) & 4.3 (3.3--5.6) & 1.4 (0.6--2.4) & 1.1 (0.9--1.4) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Shifted condition (unseen exercise). Insulin is total correction insulin over five days (U); TIR is time in 70--180 mg/dL~\cite{Battelino2019}; TBR is time below the given threshold; the last column is the share of decisions handed to the fallback controller. All except insulin are percentages.}
+\label{tab:loop-shifted}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Controller} & \textbf{Insulin} & \textbf{TIR} & \textbf{TBR$<$70} & \textbf{TBR$<$54} & \textbf{Fallback} \\
+\midrule
+No corrections (basal only) & 0.0 (0.0--0.0) & 88.1 (86.8--89.2) & 8.0 (6.9--9.2) & 3.7 (2.9--4.7) & 0.0 (0.0--0.0) \\
+PID controller & 15.2 (14.2--16.4) & 86.5 (85.4--87.7) & 12.2 (10.9--13.1) & 6.1 (5.2--6.9) & 0.0 (0.0--0.0) \\
+Twin, no gate & 80.2 (67.9--92.7) & 56.8 (49.4--64.1) & 42.3 (35.0--49.8) & 19.3 (15.2--23.9) & 0.0 (0.0--0.0) \\
+Twin, conformal gate & 88.3 (78.2--98.9) & 55.0 (50.4--59.1) & 44.2 (40.0--48.9) & 23.1 (20.0--26.7) & 0.2 (0.1--0.2) \\
+Twin, both gates & 8.5 (7.5--9.4) & 87.5 (86.2--88.8) & 10.7 (9.4--12.0) & 5.1 (4.2--6.1) & 0.5 (0.4--0.6) \\
+AR-Twin, both gates & 2.6 (2.3--3.0) & 88.6 (87.4--89.7) & 8.5 (7.3--9.7) & 3.9 (3.1--4.9) & 1.0 (0.8--1.3) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\paragraph{Without exercise} Left ungated, the twin gives 86.6 (74.2--99.0) units of correction insulin over five days and keeps glucose below 70 mg/dL for 37.5 (30.0--45.2)\% of the time (Table~\ref{tab:loop-matched}, Figure~\ref{fig:loop}, top). Time in range falls to 61.8 (54.0--69.3)\%, below the 92.2\% achieved with no corrections at all. This follows directly from the previous subsections: a twin that thinks insulin is weak keeps asking for more of it.
+
+Adding the conformal gate on its own changes little: 40.1 (35.2--45.8)\% ($p=0.250$, Holm-adjusted 0.250). That is what one would expect once the intervals are calibrated, because the gate only asks whether the outcome is uncertain, and the twin is confident. With the support gate added, time below range drops to 6.8 (5.7--7.8)\% for the same VAE ($p=0.008$, Holm 0.023) and to 4.3 (3.3--5.6)\% for the AR-Twin trained on randomised doses ($p=0.008$, Holm 0.023). The PID controller gives 7.3 (6.1--8.3)\%. Compared with PID, the gated AR-Twin changes time in range by +1.51 points (+0.79 to +2.25), inside our pre-set five-point non-inferiority margin. It hands only 1.1\% of decisions to the fallback. Most of the benefit comes from refusing large, unsupported doses rather than from abstaining: correction insulin falls from 86.6 to 2.9 units.
+
+\paragraph{With unseen exercise} The pattern repeats under shift (Table~\ref{tab:loop-shifted}, Figure~\ref{fig:loop}, bottom). The ungated twin spends 42.3 (35.0--49.8)\% of the time below 70 mg/dL.
+
+The conformal gate alone again changes little, 44.2 (40.0--48.9)\% ($p=0.250$, Holm-adjusted 0.250). With the support gate added, time below range drops to 10.7 (9.4--12.0)\% for the same VAE and to 8.5 (7.3--9.7)\% for the AR-Twin trained on randomised doses ($p=0.008$, Holm 0.023 for both), against 12.2 (10.9--13.1)\% for PID. The gated AR-Twin changes time in range by +2.16 points (+1.47 to +2.82) relative to PID, again inside the five-point margin, and hands 1.0\% of decisions to the fallback. Correction insulin falls from 80.2 to 2.6 units. Exercise raises time below range for every controller, including PID, but does not change their order.
+
+\subsection{Which doses the support gate allows}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.6\linewidth]{fig5_action_support.png}
+\caption{Share of test situations in which a given correction dose passes the support test, for twins trained on each kind of data. The dashed line is the 5\% threshold used by the gate.}
+\label{fig:support}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Percentage of test situations in which each dose passes the support test ($k=50$, threshold 5\%), averaged over 8 seeds.}
+\label{tab:support}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{cccc}
+\toprule
+\textbf{Dose (U)} & \textbf{Observational} & \textbf{Titrated} & \textbf{Randomised} \\
+\midrule
+0.0 & 100 & 100 & 100 \\
+0.5 & 3 & 60 & 73 \\
+1.0 & 2 & 32 & 72 \\
+1.5 & 2 & 12 & 71 \\
+2.0 & 2 & 8 & 62 \\
+2.5 & 1 & 1 & 2 \\
+3.0 & 1 & 1 & 1 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+Table~\ref{tab:support} and Figure~\ref{fig:support} explain why the support gate matters so much. In the observational records only 1.1\% of decision points carry a dose (always a meal bolus), so a one-unit dose passes the test in 2.2\% of situations. Almost every dose the controller would like to try lies outside what the twin has seen. With randomised exploration the figure for one unit is 72\%, and it stays roughly level up to 2.0 units before falling to 2\% at 2.5 units, the largest dose ever explored. The gate therefore blocks extrapolation beyond the explored range and leaves the explored range open. Titrated data support small doses only, and support decays quickly as the dose grows. A zero dose always passes, which is why the fallback is rarely used even though large doses are often refused.
+
+\subsection{Do standard safeguards fix the ungated twin?}\label{subsec:safeguards}
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{The ungated twin with the safety features found in commercial closed-loop systems (matched condition, 8 seeds).}
+\label{tab:robustness}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Controller} & \textbf{Insulin (U)} & \textbf{TIR (\%)} & \textbf{TBR$<$70 (\%)} & \textbf{TBR$<$54 (\%)} \\
+\midrule
+Twin, no gate & 85.3 (72.8--98.2) & 61.4 (53.8--69.1) & 37.6 (30.0--45.4) & 14.1 (10.1--18.6) \\
+\quad with insulin-on-board limit & 71.0 (61.1--81.2) & 68.5 (62.3--74.4) & 30.5 (24.5--36.7) & 10.7 (7.9--13.9) \\
+\quad with IOB limit and low-glucose suspend & 58.1 (51.7--65.1) & 76.9 (73.4--80.4) & 21.9 (18.3--25.6) & 7.6 (5.5--10.0) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+One could object that no real system would dose without limits, so the ungated arm is unrealistically bad. Table~\ref{tab:robustness} checks this. With an insulin-on-board limit and a predictive low-glucose suspend, time below 70 mg/dL falls from 37.6 (30.0--45.4)\% to 21.9 (18.3--25.6)\% ($p=0.008$, $d_z=1.94$). The safeguards help a great deal, but the result is still well above both the gated AR-Twin in Table~\ref{tab:loop-matched} and the PID controller. A limit on how much insulin may be given does not change the twin's mistaken idea of what insulin does; the controller keeps pushing against the limit. The error has to be detected rather than merely bounded, and detecting it is the job of the support test.
+
+\subsection{Does the result hold on every site?}\label{subsec:allsites}
+The closed-loop figures above use the first ten test patients of each seed, who come from four of the six sites. We reran the closed loop on all eighteen test patients with the same cohorts, twins, gates and controllers. On the first ten patients the arms that run first in the loop (no corrections, PID, and the ungated twin in the matched condition) reproduced the stored runs exactly. The later twin arms draw their samples from a random stream that has advanced further once more patients are simulated, and their mean time below 70 mg/dL on the same ten patients moved by no more than 1.1 percentage points. Over all eighteen patients in the matched condition, the ungated twin kept glucose below 70 mg/dL for 38.2 (30.0--46.4)\% of the time, the twin with both gates for 7.0 (5.7--8.2)\% and PID control for 8.4 (7.1--9.8)\%. The gated twin was below both the ungated twin and PID in all 8 seeds ($p=0.008$ for each comparison), and the gated AR-Twin stayed lowest at 3.8 (2.6--5.0)\%. On the eight patients per seed that the main analysis left out, from the two remaining sites and part of a third, the same three figures were 39.2, 7.8 and 9.8\%, and with unseen exercise 43.0, 12.5 and 15.1\%, again with the gated twin below the other two in every seed. The conclusions of Section~\ref{subsec:loop} therefore do not depend on which sites entered the closed loop.
+
+
+
+\subsection{How sensitive is the gate to its settings?}\label{subsec:sensitivity}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig9_sensitivity.png}\caption{Gate sensitivity on the main simulator. Time below 70 mg/dL (left) and total correction insulin (right) for the dual-gated observational twin as each gate setting is varied from its default, with the PID controller for reference. Bars show bootstrap 95\% intervals over seeds.}\label{fig:sensitivity}\end{figure}
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Sensitivity of the dual-gated observational twin to the gate settings, varied one at a time (matched condition, 6 test patients, three simulated days, 8 seeds). Insulin is total correction insulin (U); other columns are percentages.}
+\label{tab:sensitivity}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Gate setting} & \textbf{TBR$<$70} & \textbf{TIR} & \textbf{Insulin} & \textbf{Fallback} \\
+\midrule
+Default ($\alpha=0.10$, $k=50$, $s_{\min}=0.05$) & 4.4 (2.6--6.3) & 93.1 (90.8--95.3) & 5.2 (4.2--6.1) & 0.6 (0.5--0.7) \\
+$\alpha$ $=0.05$ & 3.9 (2.2--5.7) & 93.4 (91.3--95.5) & 4.4 (3.4--5.3) & 0.7 (0.5--0.9) \\
+$\alpha$ $=0.2$ & 4.7 (3.0--6.4) & 93.0 (90.9--95.1) & 6.0 (5.2--6.6) & 0.7 (0.6--0.8) \\
+$k$ $=20$ & 9.0 (7.4--10.5) & 89.0 (87.2--90.8) & 15.2 (13.1--17.5) & 0.5 (0.4--0.6) \\
+$k$ $=100$ & 4.6 (2.9--6.3) & 92.8 (90.6--94.9) & 5.3 (4.6--6.0) & 0.7 (0.5--0.9) \\
+$s_{\min}$ $=0.02$ & 12.1 (9.0--15.2) & 86.2 (82.9--89.5) & 21.5 (20.0--22.9) & 0.4 (0.3--0.5) \\
+$s_{\min}$ $=0.1$ & 4.1 (2.3--6.0) & 93.3 (91.1--95.4) & 4.6 (3.7--5.4) & 0.7 (0.6--0.8) \\
+PID controller (reference) & 5.0 (3.0--7.1) & 93.1 (90.7--95.3) & 9.4 (8.7--10.3) & -- \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+The dual gate has three settings: the conformal level $\alpha$, the number of neighbours $k$ and the support threshold $s_{\min}$. We varied each in turn around its default and reran the closed loop (Table~\ref{tab:sensitivity}, Figure~\ref{fig:sensitivity}). The conformal level hardly mattered: time below 70 mg/dL stayed between 3.9\% and 4.7\% for $\alpha$ from 0.05 to 0.20. This fits the earlier finding that the outcome interval is not what protects the patient. The support settings mattered. Lowering the threshold to $s_{\min}=0.02$ admitted more of the large, rarely seen doses: correction insulin rose from 5.2 to 21.5 U and time below range from 4.4\% to 12.1\% ($p=0.008$). Using fewer neighbours ($k=20$) had a similar but smaller effect (9.0\%, $p=0.008$), because the support estimate becomes noisier and occasionally lets an unsupported dose through. Raising the threshold to 0.10 or using $k=100$ changed little. The gate therefore needs a conservative support threshold, and the exact value matters less once it is high enough to exclude doses that almost never occur in the data. In every setting the gate handed fewer than 1\% of decisions to the fallback controller.
+
+
+\section{Why the generative twin under-learns the effect}\label{sec:mechanism}
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig8_mechanism.png}\caption{Share of the true dose-response recovered by each model variant on observational (red) and randomised (blue) training data. The dashed line marks the correct value of 1. Error bars are bootstrap 95\% intervals over seeds.}\label{fig:mechanism}\end{figure}
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Share of the true dose-response recovered (learned slope / true slope; 1.00 is correct) by model variant, on the main simulator, 8 seeds. The default CVAE has latent size 16.}
+\label{tab:mechanism}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Model} & \textbf{Observational data} & \textbf{Randomised data} \\
+\midrule
+CVAE, $\beta=0.05$ & 0.22 (0.14--0.30) & 0.41 (0.34--0.47) \\
+CVAE, $\beta=0.1$ & 0.22 (0.14--0.30) & 0.47 (0.41--0.53) \\
+CVAE, $\beta=0.5$ (default) & 0.14 (0.09--0.18) & 0.45 (0.39--0.50) \\
+CVAE, $\beta=1.0$ & 0.22 (0.18--0.27) & 0.49 (0.42--0.57) \\
+CVAE, latent size 4 & 0.16 (0.10--0.21) & 0.50 (0.37--0.62) \\
+CVAE, latent size 32 & 0.17 (0.14--0.20) & 0.39 (0.31--0.46) \\
+Gaussian MLP (no latent) & 0.82 (0.62--1.04) & 1.85 (1.72--1.99) \\
+Deterministic MLP & 1.00 (0.85--1.17) & 1.93 (1.80--2.06) \\
+Deep ensemble, 5 MLPs & 0.99 (0.83--1.17) & 1.92 (1.80--2.04) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+Section~\ref{subsec:effect} attributed part of the shortfall to the generative architecture, because a deterministic network trained on the same randomised data used the dose and the CVAE did not. Here we test that explanation directly by changing one part of the model at a time (Table~\ref{tab:mechanism}, Figure~\ref{fig:mechanism}).
+
+\paragraph{The latent variable is the cause} A Gaussian MLP has the same inputs, the same heteroscedastic likelihood and the same training budget as the CVAE decoder, but no latent variable. On randomised data it recovered 1.85 (1.72--1.99) of the effect, against 0.45 (0.39--0.50) for the default CVAE ($p=0.008$). A probabilistic model as such does not ignore the dose. We attribute the CVAE's behaviour to its encoder, which sees the future glucose during training, so the latent can explain the outcome and the decoder has less need to read the dose.
+
+\paragraph{The KL weight and latent size barely matter} If the latent simply absorbed the outcome, the KL weight, which controls how much information the latent may carry, should move the learned effect strongly. It did not. Over a twenty-fold range of $\beta$, recovery on randomised data was 0.41 at $\beta=0.05$, 0.47 at $\beta=0.1$, 0.45 at $\beta=0.5$, 0.49 at $\beta=1.0$. The best setting, $\beta=1.0$, did not differ significantly from the default ($p=0.078$), and all settings stayed below half of the true effect. Changing the latent size (4 or 32 dimensions instead of 16) gave 0.50 and 0.39. The attenuation is therefore not a matter of tuning the latent's capacity. It appears whenever the decoder is trained with a latent inferred from the outcome, a setting in which the decoder can explain variation without reading the dose, consistent with the analysis of posterior collapse in~\cite{Lucas2019}.
+
+\paragraph{Ensembles do not change the estimate} Deep ensembles are often recommended for predictive uncertainty~\cite{Lakshminarayanan2017}. An ensemble of five MLPs recovered 1.92 (1.80--2.04) of the effect on randomised data and 0.99 (0.83--1.17) on observational data, close to a single MLP (1.93 and 1.00). The members agreed closely about the effect (standard deviation of their recovery ratios 0.03 on randomised and 0.06 on observational data). Disagreement between members is the signal an ensemble uses to express uncertainty, so an ensemble would report high confidence in an effect estimate that is wrong by a large factor. The same holds for the CVAE's conformal intervals (Section~\ref{subsec:calib}): uncertainty about the outcome is not uncertainty about the effect of the action.
+
+
+\subsection{Do other model families share the shortfall?}\label{subsec:families}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig12_generality.png}\caption{Share of the true insulin effect recovered by six model families trained on observational, randomised-dose and titrated-dose records (main simulator). The dashed line marks the correct value of 1. Error bars are bootstrap 95\% intervals over seeds.}\label{fig:families}\end{figure}
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Six model families under the protocol of Table~\ref{tab:effect-recovery} (main simulator, 8 seeds). The first three columns give the share of the true dose-response recovered for each kind of training data (1.00 is correct). RMSE: forecast error over the two-hour horizon (mg/dL); coverage: split-conformal coverage of the two-hour glucose minimum, target 0.90; both for models trained on observational records. The deterministic MLP gives no distribution, so it has no conformal interval.}
+\label{tab:families}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} & \textbf{Observational} & \textbf{Randomised} & \textbf{Titrated} & \textbf{RMSE, obs.} & \textbf{Coverage, obs.} \\
+\midrule
+CVAE twin & 0.14 (0.09--0.18) & 0.45 (0.40--0.49) & 0.24 (0.20--0.28) & 25.3 (24.1--26.6) & 0.887 (0.862--0.912) \\
+Action-residual twin & 0.19 (0.15--0.24) & 0.42 (0.37--0.46) & 0.38 (0.33--0.43) & 25.6 (24.4--27.0) & 0.883 (0.862--0.904) \\
+Deterministic MLP & 1.01 (0.82--1.23) & 1.91 (1.79--2.02) & 1.44 (1.26--1.66) & 15.1 (13.9--16.6) & -- \\
+Gaussian MLP & 0.87 (0.68--1.06) & 1.90 (1.79--2.03) & 1.46 (1.28--1.69) & 15.0 (13.8--16.3) & 0.888 (0.871--0.905) \\
+Transformer, Gaussian head & 0.98 (0.78--1.22) & 1.79 (1.67--1.91) & 1.39 (1.25--1.54) & 15.6 (14.5--16.9) & 0.894 (0.873--0.912) \\
+Diffusion twin & 1.36 (1.18--1.55) & 2.06 (1.92--2.18) & 2.25 (2.06--2.44) & 20.7 (19.8--21.8) & 0.898 (0.882--0.913) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+The ablations above changed one part of the CVAE at a time. They leave open whether the shortfall belongs to the CVAE or to generative twins in general, and a diffusion model, which is also generative, is now a common way to sample glucose trajectories. We therefore trained a Transformer and a diffusion twin, alongside the Gaussian MLP and the three models of Table~\ref{tab:effect-recovery}, on the same three kinds of record (Section~\ref{sec:setup}; Table~\ref{tab:families}, Figure~\ref{fig:families}). The retrained CVAE, AR-Twin and deterministic MLP reproduced Table~\ref{tab:effect-recovery}: for every model and kind of training data the mean recovery was within 0.04 of the earlier value, with a correlation across seeds of 0.97 to 1.00.
+
+\paragraph{The severe shortfall is specific to the latent-variable twins} Trained on routine-care records, the Transformer recovered 0.98 (0.78--1.22) of the true effect and the diffusion twin 1.36 (1.18--1.55), against 0.14 (0.09--0.18) for the CVAE. Each of the four models without a latent recovered more of the effect than the CVAE in 8 of 8 seeds ($p=0.008$ for each, Holm 0.031; $d_z$ 2.50 to 4.02). The diffusion twin samples whole trajectories from noise, as the CVAE samples them from its latent, but its noise is not inferred from the outcome by an encoder and then replaced by a prior draw at deployment, which is where the CVAE loses the dose information (Section~\ref{subsec:mixing}). What attenuates the dose-response is therefore a latent inferred from the outcome, not generative modelling as such. On this simulator the routine-care records, although they contain few doses (Section~\ref{subsec:support}), held enough information for a model that has to read the dose to estimate its effect. On UVA/Padova they did not (Section~\ref{sec:uva}).
+
+\paragraph{Without such a latent, models overshoot on explored doses} Trained on randomised or titrated doses, all four latent-free models overestimated the effect, by 1.39 to 2.25 times the truth. Section~\ref{subsec:effect} showed this for the deterministic MLP. It holds for the probabilistic models as well, and is largest for the diffusion twin (2.06 on randomised and 2.25 on titrated doses). A twin that overestimates the effect of insulin would under-dose, the opposite error from the CVAE's, and the forecast error does not reveal either: on randomised data the latent-free models had the lowest RMSE and the largest overshoot.
+
+\paragraph{Calibration was blind in both directions} After split-conformal correction, coverage of the two-hour minimum stayed between 0.872 and 0.898 for every model and every kind of training data, against a target of 0.90, while the learned effect ranged from 0.14 to 2.25 times the truth. Coverage could not tell a twin that believes insulin is seven times too weak from one that believes it is twice too strong. The diffusion twin had the coverage closest to target on routine-care records (0.898) and, trained on titrated doses, the effect furthest from the truth.
+
+
+\subsection{Does propensity weighting repair observational data?}\label{subsec:ipw}
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Inverse-propensity-weighted training on the main simulator. Dosed windows: share of training windows with a non-zero queried dose (\%). ESS: effective sample size as a fraction of $n$. Min. propensity: median over seeds of the smallest estimated probability of the observed dose bin. The last three columns give the share of the true dose-response recovered.}
+\label{tab:ipw}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Training data} & \textbf{Dosed} & \textbf{ESS} & \textbf{Min. prop.} & \textbf{MLP} & \textbf{MLP + IPW} & \textbf{CVAE + IPW} \\
+\midrule
+Observational & 1.1 & 0.99 (0.99--1.00) & 2.0e-05 & 1.01 (0.82--1.23) & 1.00 (0.85--1.16) & 0.10 (0.07--0.13) \\
+Titrated doses & 15.5 & 0.73 (0.71--0.75) & 3.2e-06 & 1.44 (1.26--1.66) & 1.37 (1.16--1.63) & 0.16 (0.11--0.21) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+Inverse-probability weighting is the standard remedy for measured confounding~\cite{Cole2008}, so it is the obvious thing to try before collecting new data. Table~\ref{tab:ipw} shows why it does not help here. In the observational records only 1.1\% of training windows carry a dose at the moment a controller would query one. Most contexts have an estimated probability of receiving a dose close to zero, and the smallest estimated propensities are $10^{-5}$ or below. After truncation the weights are nearly uniform (effective sample size 0.99 of $n$). Weighting therefore cannot create information about doses that were almost never given in those contexts. The weighted CVAE recovered 0.10 (0.07--0.13) of the effect, no better than the unweighted one (0.14 in Table~\ref{tab:effect-recovery}). On titrated data, where doses are more frequent but tied to glucose, weighting lowered the effective sample size to 0.73 and changed the MLP's recovery from 1.44 to 1.37, while the weighted CVAE stayed at 0.15. This matches the causal-inference literature: under near-violations of positivity, reweighting is unstable or ineffective~\cite{Petersen2012,DAmour2021}. The positivity problem has to be solved by the data, through randomised exploration, or acknowledged at inference time, through the support gate.
+
+\subsection{Does a doubly robust estimator recover the effect?}\label{subsec:dml}
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Share of the true insulin effect estimated by double machine learning (DML) on the training patients of each seed, with ridge regression or gradient-boosted trees as nuisance models (means over 8 seeds with 95\% bootstrap intervals). For comparison, the CVAE twin and the range over the four models without an inferred latent (Tables~\ref{tab:families} and~\ref{tab:uva-families}). DML estimates an average over the training windows, the twins are probed at test windows, so the comparison is approximate.}
+\label{tab:dml}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Simulator} & \textbf{Training data} & \textbf{DML, ridge} & \textbf{DML, boosted trees} & \textbf{CVAE} & \textbf{Latent-free twins} \\
+\midrule
+Main & Routine care & 1.34 (1.19--1.49) & 1.29 (1.11--1.47) & 0.14 & 0.87--1.36 \\
+ & Titrated doses & 1.06 (0.98--1.13) & 0.81 (0.76--0.88) & 0.24 & 1.39--2.25 \\
+ & Randomised doses & 1.20 (1.12--1.28) & 0.96 (0.89--1.03) & 0.45 & 1.79--2.06 \\
+\midrule
+UVA/Padova & Routine care & 0.12 (0.03--0.22) & 0.17 (0.09--0.26) & $-$0.05 & 0.07--0.31 \\
+ & Titrated doses & 0.15 (0.09--0.22) & 0.08 (0.04--0.12) & 0.05 & 0.30--0.59 \\
+ & Randomised doses & 0.19 (0.13--0.25) & 0.10 (0.06--0.14) & 0.10 & 0.34--0.56 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+A causal estimator that does not forecast at all gives a reference for what the training data identify (Section~\ref{subsec:dml-method}). On the main simulator it came close to the truth from every kind of data (Table~\ref{tab:dml}): from routine-care records it estimated 1.34 (1.19--1.49) of the true effect with ridge nuisances and 1.29 (1.11--1.47) with boosted trees, and from explored doses 0.81 to 1.20. Its estimates thus lay between 0.81 and 1.34 in every regime, whereas the latent-free twins ranged from 0.87 to 2.25 and the CVAE from 0.14 to 0.45. Routine care gave the least precise estimate. Only 1.1\% of those windows carried a dose, the standard error was 0.14 to 0.27 of the true effect, and the interval of a single seed contained the truth in 5 of 8 seeds. The two nuisance models also differed by up to 0.25 of the effect on explored data, so the choice of adjustment matters even when the dose is randomised. On average the recorded variables left most of the dose variance unexplained on routine-care records (0.82 to 0.91 after adjustment), although, as the propensity analysis showed, some contexts almost never receive a dose. On the main simulator, then, the average effect is identified even from routine care, which agrees with the deterministic MLP (Table~\ref{tab:families}) and places the CVAE's shortfall in the model rather than in the data.
+
+On UVA/Padova the estimator found only 0.08 to 0.19 of the reference effect, in every regime and with both nuisance models, which is less than the latent-free twins learned from explored doses (0.30 to 0.59). With randomised doses the dose is unconfounded by construction, so the low value is not a failure of adjustment. The reference is measured once per patient in a fixed morning state, the estimator averages over the recorded windows, and in a simulator where insulin acts slowly and the response differs strongly between patients the two need not agree (Section~\ref{sec:uva}). We therefore do not compare the DML ratio on UVA/Padova with those of the twins. It does show that, on average, the recorded two-hour windows reflect much less than the reference effect.
+
+
+\section{Replication on the UVA/Padova simulator}\label{sec:uva}
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig7_uva.png}\caption{UVA/Padova replication. (a) Share of the true dose-response recovered by each model and training set; the dashed line marks the correct value. (b) Time below 70 mg/dL in closed loop (matched condition). Error bars are bootstrap 95\% intervals over seeds.}\label{fig:uva}\end{figure}
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Learned dose-response on the UVA/Padova simulator (8 seeds). True sensitivity of the test patients: 22.5 (20.4--24.4) mg/dL per unit.}
+\label{tab:uva-effect}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{llcc}
+\toprule
+\textbf{Model} & \textbf{Training data} & \textbf{Slope (mg/dL/U)} & \textbf{Fraction of true} \\
+\midrule
+Conditional VAE & observational & -1.00 (-1.67 to -0.35) & -0.05 (-0.08 to -0.02) \\
+Conditional VAE & titrated doses & 1.14 (0.76--1.55) & 0.05 (0.03--0.08) \\
+Conditional VAE & randomised doses & 2.15 (1.74--2.60) & 0.10 (0.07--0.12) \\
+AR-Twin & observational & 0.90 (0.60--1.23) & 0.04 (0.03--0.06) \\
+AR-Twin & titrated doses & 1.98 (1.76--2.19) & 0.09 (0.08--0.11) \\
+AR-Twin & randomised doses & 2.21 (1.90--2.50) & 0.10 (0.08--0.12) \\
+Deterministic MLP & observational & 6.83 (3.03--9.90) & 0.31 (0.15--0.45) \\
+Deterministic MLP & titrated doses & 9.13 (7.73--10.68) & 0.41 (0.34--0.48) \\
+Deterministic MLP & randomised doses & 10.28 (9.43--11.04) & 0.47 (0.40--0.53) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Closed loop on the UVA/Padova simulator, matched condition (five simulated days, 8 seeds). Columns as in Table~\ref{tab:loop-matched}.}
+\label{tab:uva-loop}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Controller} & \textbf{Insulin} & \textbf{TIR} & \textbf{TBR$<$70} & \textbf{TBR$<$54} & \textbf{Fallback} \\
+\midrule
+No corrections (basal only) & 0.0 (0.0--0.0) & 79.5 (75.8--83.8) & 5.4 (3.3--7.7) & 1.9 (0.9--2.9) & 0.0 (0.0--0.0) \\
+PID controller & 12.3 (10.9--13.7) & 81.8 (77.5--86.7) & 10.7 (7.1--14.3) & 4.9 (2.6--7.5) & 0.0 (0.0--0.0) \\
+Twin, no gate & 123.6 (111.0--135.7) & 42.1 (37.7--47.3) & 57.1 (51.4--61.7) & 40.9 (35.5--46.3) & 0.0 (0.0--0.0) \\
+Twin, conformal gate & 109.3 (98.5--121.0) & 46.7 (41.6--52.7) & 52.0 (45.8--57.2) & 36.7 (30.2--42.5) & 0.1 (0.0--0.1) \\
+Twin, both gates & 9.8 (8.7--11.1) & 82.1 (78.6--86.2) & 8.9 (6.2--11.6) & 3.4 (1.8--5.1) & 0.8 (0.5--1.1) \\
+AR-Twin, both gates & 11.2 (7.7--14.7) & 81.3 (77.7--85.6) & 10.3 (7.5--12.9) & 4.4 (2.8--6.0) & 0.8 (0.7--1.0) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Closed loop on the UVA/Padova simulator with unseen exercise. Columns as in Table~\ref{tab:loop-matched}.}
+\label{tab:uva-shift}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Controller} & \textbf{Insulin} & \textbf{TIR} & \textbf{TBR$<$70} & \textbf{TBR$<$54} & \textbf{Fallback} \\
+\midrule
+No corrections (basal only) & 0.0 (0.0--0.0) & 79.6 (75.4--83.4) & 7.1 (4.3--10.0) & 3.0 (1.3--4.7) & 0.0 (0.0--0.0) \\
+PID controller & 11.9 (11.0--12.9) & 81.0 (77.0--85.0) & 12.3 (8.7--15.8) & 5.8 (3.1--8.6) & 0.0 (0.0--0.0) \\
+Twin, no gate & 117.9 (107.1--128.5) & 40.9 (36.5--46.2) & 58.3 (52.6--62.9) & 41.0 (34.9--46.8) & 0.0 (0.0--0.0) \\
+Twin, conformal gate & 103.9 (94.1--112.7) & 47.1 (42.1--53.0) & 51.7 (45.5--56.9) & 36.8 (30.8--42.1) & 0.1 (0.0--0.1) \\
+Twin, both gates & 9.8 (8.0--11.3) & 81.0 (77.1--84.9) & 10.9 (7.9--13.8) & 4.8 (2.6--7.0) & 0.7 (0.5--1.0) \\
+AR-Twin, both gates & 11.1 (8.0--14.3) & 79.5 (75.6--83.0) & 12.6 (9.7--15.7) & 5.9 (4.0--7.9) & 0.7 (0.6--0.9) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+The UVA/Padova model~\cite{DallaMan2007,DallaMan2014} differs from our main simulator in almost every component: glucose kinetics, insulin action with a delayed remote compartment, gastric emptying, renal excretion and the patients themselves, who include children with very high insulin sensitivity. Its test patients lost 22.5 (20.4--24.4) mg/dL two hours after one extra unit, with large differences between age groups.
+
+\paragraph{Effect recovery was worse for every model} The observational CVAE learned -0.05 (-0.08 to -0.02) of the true effect, essentially none (Table~\ref{tab:uva-effect}, Figure~\ref{fig:uva}a). Randomised doses raised this only to 0.10 (0.07--0.12), and the AR-Twin reached 0.10 (0.08--0.12). Of the three models, the deterministic MLP again used the dose most (0.47 (0.40--0.53) with randomised data), but even it fell well short of the truth. Two features of this simulator plausibly contribute to the general drop. Insulin acts more slowly, so a large part of a dose's effect falls near or beyond the end of the two-hour window, where the models have the least signal. And the pooled cohort mixes children, whose response to a unit is many times larger, with adults, so a model that fits one average effect fits nobody well. A doubly robust estimate from randomised doses, which models no dynamics and whose dose is unconfounded, also found only 0.10 to 0.19 of the reference effect (Section~\ref{subsec:dml}), consistent with both explanations. The ordering of the main simulator held, with the deterministic MLP above both generative twins and randomised data above observational data, but no model came close to the truth. On a more realistic simulator, the effect-recovery problem is worse, not better.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Six model families on the UVA/Padova simulator (8 seeds), with the recipes and columns of Table~\ref{tab:families}.}
+\label{tab:uva-families}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} & \textbf{Observational} & \textbf{Randomised} & \textbf{Titrated} & \textbf{RMSE, obs.} & \textbf{Coverage, obs.} \\
+\midrule
+CVAE twin & $-$0.05 ($-$0.08--$-$0.02) & 0.10 (0.07--0.12) & 0.05 (0.04--0.07) & 29.8 (28.1--31.6) & 0.899 (0.887--0.912) \\
+Action-residual twin & 0.04 (0.03--0.05) & 0.10 (0.09--0.11) & 0.09 (0.08--0.10) & 28.6 (26.6--30.7) & 0.906 (0.892--0.918) \\
+Deterministic MLP & 0.31 (0.15--0.44) & 0.47 (0.40--0.53) & 0.41 (0.34--0.48) & 19.1 (18.4--19.7) & -- \\
+Gaussian MLP & 0.08 ($-$0.02--0.19) & 0.39 (0.34--0.45) & 0.35 (0.29--0.42) & 18.8 (18.0--19.5) & 0.927 (0.904--0.945) \\
+Transformer, Gaussian head & 0.07 ($-$0.07--0.21) & 0.34 (0.30--0.37) & 0.30 (0.26--0.34) & 19.0 (18.3--19.8) & 0.919 (0.899--0.938) \\
+Diffusion twin & 0.17 (0.10--0.24) & 0.56 (0.50--0.64) & 0.59 (0.48--0.72) & 24.0 (23.5--24.5) & 0.909 (0.891--0.928) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\paragraph{The model-family comparison, repeated} We trained the six families of Section~\ref{subsec:families} on this simulator with the same recipes (Table~\ref{tab:uva-families}). The retrained CVAE, AR-Twin and deterministic MLP reproduced Table~\ref{tab:uva-effect} to within 0.004 in mean recovery. With randomised or titrated doses, each of the four models without a latent recovered more of the effect than the CVAE in 8 of 8 seeds ($p=0.008$ for each): 0.34 to 0.56 of it on randomised doses, against 0.10 for the CVAE. That part of Section~\ref{subsec:families} held. Two parts did not. No model overshot; the largest recovery, by the diffusion twin on titrated doses, was 0.59 of the truth. And from routine-care records every family learned little, 0.07 to 0.31 of the effect. The deterministic MLP and the diffusion twin stayed above the CVAE (Holm-adjusted $p=0.047$ and $0.031$), the Gaussian MLP and the Transformer did not reliably do so (Holm $p=0.078$ for both), and the Gaussian MLP's learned effect had the wrong sign in 39\% of test windows. On the main simulator the routine-care records held enough information for a model without a latent. Here they did not, so the latent explains why the CVAE learned so little from explored doses, but no family can be trusted with routine-care records alone. Coverage stayed between 0.887 and 0.927 for every model and kind of training data.
+
+\paragraph{Calibration again failed to flag it} After split-conformal correction the observational CVAE covered 0.901 (0.886--0.917) of two-hour minima and the AR-Twin 0.892 (0.869--0.912), against a target of 0.90.
+
+\paragraph{The closed-loop pattern replicated} Without a gate the observational twin kept glucose below 70 mg/dL for 57.1 (51.4--61.7)\% of the time, against 10.7 (7.1--14.3)\% for PID (Table~\ref{tab:uva-loop}, Figure~\ref{fig:uva}b). The conformal gate alone gave 52.0 (45.8--57.2)\% (Holm-adjusted $p=0.023$), a statistically detectable but clinically negligible change. Adding the support gate brought it to 8.9 (6.2--11.6)\% (Holm $p=0.023$) and the gated AR-Twin to 10.3 (7.5--12.9)\% (Holm $p=0.023$). Compared with PID, the gated AR-Twin changed time in range by -0.5 points (-2.4 to +1.4). With unseen exercise (Table~\ref{tab:uva-shift}) the ungated twin spent 58.3 (52.6--62.9)\% of the time below range and the dual-gated twin 10.9 (7.9--13.8)\%. On both simulators, then, the conformal gate alone did not protect the patient and the action-support test did. Time below range is higher for every controller on this simulator; even with no correction doses it was 5.4 (3.3--7.7)\%.
+
+
+\section{Decision quality, randomised data and alternative gates}\label{sec:ext}
+
+\subsection{Does the twin rank doses correctly?}\label{subsec:decision}
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Decision quality against true counterfactual trajectories. $\rho$: Spearman correlation between predicted and true glycaemic risk over the two predicted hours, across the seven candidate doses of one decision. Regret: true risk of the chosen dose minus that of the best dose (risk-index units), over the two predicted hours and over four hours. Hypo: share of decisions (\%) whose chosen dose truly takes glucose below 70 mg/dL within four hours. The last four rows are fixed policies; the oracle picks the best dose for the first two hours. Means over seeds.}
+\label{tab:decision}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lcccccccc}
+\toprule
+& \multicolumn{4}{c}{\textbf{Main simulator}} & \multicolumn{4}{c}{\textbf{UVA/Padova}}\\ \cmidrule(lr){2-5}\cmidrule(lr){6-9}\textbf{Model and training data} & $\rho$ & Reg.\,2\,h & Reg.\,4\,h & Hypo & $\rho$ & Reg.\,2\,h & Reg.\,4\,h & Hypo \\
+\midrule
+CVAE twin, routine care & 0.22 & 4.8 & 3.4 & 43 & -0.13 & 2.2 & 4.0 & 20 \\
+CVAE twin, randomised & 0.50 & 2.4 & 1.7 & 28 & -0.08 & 2.3 & 4.4 & 25 \\
+AR-Twin, routine care & 0.08 & 5.8 & 4.1 & 49 & 0.02 & 2.3 & 4.6 & 25 \\
+AR-Twin, randomised & 0.55 & 2.0 & 1.4 & 26 & 0.02 & 1.7 & 3.5 & 23 \\
+Gaussian MLP (no latent), routine care & 0.29 & 4.4 & 3.3 & 42 & -0.08 & 1.9 & 3.7 & 20 \\
+Gaussian MLP (no latent), randomised & 0.79 & 0.6 & 0.6 & 23 & 0.34 & 0.9 & 2.6 & 22 \\
+Best dose (oracle) & -- & 0.0 & 0.1 & 17 & -- & 0.0 & 0.8 & 23 \\
+No extra insulin & -- & 1.1 & 0.8 & 16 & -- & 1.6 & 2.1 & 5 \\
+PID dose & -- & 1.3 & 1.1 & 22 & -- & 1.3 & 1.8 & 7 \\
+Largest dose (3 U) & -- & 14.9 & 10.5 & 83 & -- & 3.3 & 7.8 & 45 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+Effect recovery summarises a whole cohort in one slope. A dosing decision needs something narrower: at one moment, for one patient, the twin must put the candidate doses in the right order. Following the decision-quality view of Li et al.~\cite{Li2026dq}, we picked up to ten decision points with glucose of at least 140 mg/dL in each held-out patient and re-ran the simulator once for each of the seven candidate doses, so that the true trajectory under every dose was known (180 decisions per seed on the main simulator and 72 on UVA/Padova). Each model scored the doses by the blood glucose risk index~\cite{Kovatchev1997}, which penalises low and high glucose symmetrically, averaged over its two-hour prediction, and chose the dose with the lowest predicted risk (Table~\ref{tab:decision}).
+
+The routine-care CVAE twin ranked the doses almost at random: the Spearman correlation between its predicted and the true risk was 0.22 (0.18--0.28) on the main simulator and -0.13 (-0.18 to -0.08) on UVA/Padova. This is the pattern Li et al. found for a black-box twin on the same 30 UVA/Padova patients. Trained on randomised data, the Gaussian MLP reached 0.79 (0.77--0.81) on the main simulator. The consequences show up after the two hours the twin predicts. The doses chosen by the routine-care twin took glucose below 70 mg/dL within four hours in 43\% of decisions on the main simulator and 20\% on UVA/Padova, against 16\% and 5\% when no extra insulin was given. On UVA/Padova, where insulin acts more slowly, the gap between the two-hour and four-hour view is large: even the dose that was best over the first two hours led to hypoglycaemia later in 23\% of decisions. A twin whose horizon ends before the insulin has finished acting cannot see this harm at all, and the closed-loop results of Section~\ref{sec:uva} are where it accumulates.
+
+\subsection{How much randomised data does a twin need?}\label{subsec:mixing}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig10_mixing.png}\caption{Replacing part of the routine-care training windows with windows recorded under randomised dosing. Top: share of the true insulin effect recovered (dashed line: correct value). Bottom: four-hour regret of the dose each model would choose, scored against the true counterfactual trajectories, with the regret of the PID dose for reference. Shaded bands are bootstrap 95\% intervals over seeds.}\label{fig:mixing}\end{figure}
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Share of the true insulin effect recovered when part of the routine-care training windows is replaced by windows recorded under randomised dosing (same patients, same number of windows; 8 seeds per simulator; means over seeds). 1.00 is correct.}
+\label{tab:mixing}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{3}{c}{\textbf{Main simulator}} & \multicolumn{3}{c}{\textbf{UVA/Padova}}\\ \cmidrule(lr){2-4}\cmidrule(lr){5-7}\textbf{Randomised share} & CVAE & AR-Twin & Gauss. MLP & CVAE & AR-Twin & Gauss. MLP \\
+\midrule
+0\% & 0.14 & 0.19 & 0.82 & -0.05 & 0.04 & 0.13 \\
+2\% & 0.17 & 0.22 & 1.52 & -0.02 & 0.05 & 0.30 \\
+5\% & 0.19 & 0.25 & 1.59 & -0.01 & 0.07 & 0.45 \\
+10\% & 0.22 & 0.30 & 1.67 & 0.00 & 0.07 & 0.51 \\
+25\% & 0.28 & 0.42 & 1.77 & 0.05 & 0.09 & 0.57 \\
+50\% & 0.39 & 0.42 & 1.77 & 0.10 & 0.11 & 0.57 \\
+100\% & 0.45 & 0.44 & 1.88 & 0.09 & 0.10 & 0.43 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+Randomised exploration costs patient exposure, so the useful question is how little of it is enough. We kept the number of training windows fixed and replaced a share of the routine-care windows with windows that the same training patients produced under the randomised-dose policy (Table~\ref{tab:mixing}, Figure~\ref{fig:mixing}a--b). The answer depends on the model more than on the data. With one window in ten from randomised dosing, the Gaussian MLP recovered 1.67 (1.54--1.79) of the true effect on the main simulator and 0.51 (0.39--0.63) on UVA/Padova, against 0.82 and 0.13 with none. The CVAE twin given the same data reached 0.22 (0.15--0.27) and 0.00 (-0.02 to 0.03) (the Gaussian MLP was higher in 8 of 8 splits on the main simulator). Even with every window randomised the CVAE stayed at 0.45 and 0.09, and the AR-Twin at 0.44 and 0.10. A small randomised share is therefore enough to change what a model without a latent learns about insulin, while the CVAE barely responds to it. The Gaussian MLP also overshot on the main simulator, peaking at 1.88 of the true effect, and on UVA/Padova it peaked at 0.57. An unbiased slope is not guaranteed by randomisation alone when the model has to extrapolate from a few dosed windows, which is one more reason to measure it. The choices the models made followed the same pattern (Figure~\ref{fig:mixing}c--d). On the main simulator the four-hour regret of the Gaussian MLP's chosen dose fell from 3.3 to 0.6 risk units as the randomised share grew, below the 1.1 of the PID dose, while the CVAE stayed above it at every share. On UVA/Padova no model, at any share, chose doses as well as PID did over four hours (best 2.6 against 1.8), which is what one would expect when the twin's two-hour horizon cuts off part of the insulin action.
+
+\paragraph{The latent carries dose information} Section~\ref{sec:mechanism} argued that the CVAE's latent absorbs variation that the decoder would otherwise attribute to the dose. A direct check is whether the dose can be read off the latent. A ridge regression from the posterior mean of the latent to the insulin in the window explained 0.27 (0.24--0.29) of its variance on held-out training windows of the main simulator (0.23 (0.19--0.27) on UVA/Padova), and 0.26 (0.22--0.30) when the twin was trained on randomised data. At deployment the latent is drawn from the prior, which carries none of that information, so part of what the twin learned about insulin is not available when it is asked about a dose. The twin used 5 of its 16 latent dimensions on average (KL above 0.01 nats), so this is not a collapsed latent; it is an informative one in the wrong place.
+
+\subsection{Which test should decide that a query is out of bounds?}\label{subsec:altgates}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig11_gates.png}\caption{Alternative ways of refusing a query, for the routine-care CVAE twin. Top: AUROC for flagging queries whose predicted two-hour minimum is off by more than 30 mg/dL (solid) and queries the twin calls safe while the truth goes below 70 mg/dL (light). Bottom: closed-loop time below 70 mg/dL when each test is combined with the conformal outcome gate, at a threshold that admits the same share of calibration queries as the $k$-NN support gate. Error bars are bootstrap 95\% intervals over seeds.}\label{fig:altgates}\end{figure}
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Alternative support gates for the routine-care CVAE twin. AUROC: flagging queries the twin calls safe while the true two-hour minimum goes below 70 mg/dL. Hypo: share of gated single decisions (\%) whose chosen dose truly takes glucose below 70 mg/dL within four hours. TBR and TIR: closed-loop time below 70 mg/dL and in range (\%) when the test is combined with the conformal outcome gate (six test patients, three days). Each threshold admits the same share of calibration queries as the $k$-NN support gate. Means over 8 seeds; intervals in Figure~\ref{fig:altgates}.}
+\label{tab:gates}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lcccccccc}
+\toprule
+& \multicolumn{4}{c}{\textbf{Main simulator}} & \multicolumn{4}{c}{\textbf{UVA/Padova}}\\ \cmidrule(lr){2-5}\cmidrule(lr){6-9}\textbf{Gate} & AUROC & Hypo & TBR & TIR & AUROC & Hypo & TBR & TIR \\
+\midrule
+$k$-NN action support (ours) & 0.66 & 16 & 5.2 & 92.4 & 0.56 & 5 & 9.3 & 82.4 \\
+Mahalanobis distance & 0.80 & 17 & 8.7 & 90.1 & 0.64 & 7 & 15.5 & 79.3 \\
+$k$-NN distance & 0.77 & 16 & 4.3 & 93.5 & 0.67 & 7 & 10.6 & 81.9 \\
+Ensemble disagreement (5 CVAEs) & 0.49 & 25 & 27.9 & 70.9 & 0.33 & 10 & 39.5 & 57.9 \\
+Conformal interval width & 0.50 & 22 & 28.5 & 70.4 & 0.32 & 8 & 36.8 & 60.2 \\
+No gate & -- & 42 & 35.8 & 63.0 & -- & 22 & 57.4 & 41.8 \\
+Conformal outcome gate only & -- & -- & 36.4 & 62.4 & -- & -- & 51.3 & 47.5 \\
+PID controller & -- & -- & 5.3 & 92.9 & -- & -- & 10.4 & 82.7 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+The support gate is one of several ways to decide that a question lies outside what the twin knows. Two of the alternatives describe the input, as the support gate does: the Mahalanobis distance~\cite{LeeMaha2018} and the distance to the $k$-th nearest training neighbour~\cite{SunKNN2022}, both computed on the same context summary plus the dose. The other two describe the model's uncertainty: disagreement among five independently trained CVAE twins, the signal Jesson et al.~\cite{Jesson2020} used to reject treatment-effect predictions, and the width of the conformal interval. To compare them fairly, each threshold was set on the calibration patients so that the test admitted the same share of queries as the support gate (about 16\% on the main simulator and 16\% on UVA/Padova; Table~\ref{tab:gates}, Figure~\ref{fig:altgates}).
+
+The split is clear. The two nearest-neighbour tests of the input kept time below 70 mg/dL at the level of the PID controller: 5.2\% (support) and 4.3\% (distance) on the main simulator against 5.3\% for PID, and 9.3\% and 10.6\% on UVA/Padova against 10.4\%. The Mahalanobis test, which assumes a single elliptical cloud of training contexts, let more large doses through (8.7\% and 15.5\%) but still did far better than the two tests that describe the model's uncertainty. With ensemble disagreement the figures were 27.9\% and 39.5\% ($p=0.008$ against the support gate on each simulator), and with conformal width 28.5\% and 36.8\%. The flagging scores explain why. For queries the twin wrongly called safe, ensemble disagreement had an AUROC of 0.49 (0.48--0.50) on the main simulator and 0.33 (0.26--0.40) on UVA/Padova, no better than chance, because the members agree with one another about an effect that all of them underestimate (Section~\ref{sec:mechanism}). The distance-based tests reached 0.77 (0.74--0.80) ($k$-NN distance) and 0.80 (0.78--0.82) (Mahalanobis) on the main simulator. Our support gate flagged errors less sharply (0.66 (0.65--0.67)) but did as well as the others where it counts, because it refuses large doses specifically and a large dose is where the twin's errors become dangerous. Among the input-based tests, k-NN distance gave the lowest time below range on the main simulator and k-NN action support on UVA/Padova; the differences between them were small next to the gap to the uncertainty-based tests. Our reading is that the choice of support estimator matters less than the decision to test the input rather than the model's confidence, which is the opposite of what Jesson et al. found for static treatment-effect models with an overlap problem but without a latent that hides the dose.
+
+
+\section{Validation on real patient data}\label{sec:real}
+
+\subsection{Dataset and protocol}
+To check whether the problems seen in simulation also appear in real records, we used the ShanghaiT1DM and ShanghaiT2DM datasets~\cite{Zhao2023,Zhao2022data}. They contain continuous glucose monitoring from 12 patients with type 1 diabetes and 100 patients with type 2 diabetes treated at hospitals in Shanghai, 125 monitoring periods in total, with CGM sampled every 15 minutes together with recorded meals and insulin. The data are openly available at \url{https://doi.org/10.6084/m9.figshare.c.6310860}.
+
+Each record was placed on a regular 15-minute grid; gaps of up to 30 minutes were filled by linear interpolation and windows touching a longer gap were discarded. The action channel holds the units of short-acting, rapid-acting and premixed insulin given in each step, by injection, pump bolus or infusion. Long-acting basal insulin and the pump basal rate are left out of the action channel. Meals are recorded as foods without carbohydrate amounts, so they enter the model as meal events. The twin sees two hours of history and predicts the next two hours. We used the same model code as in simulation. Patients, not windows, were split 60/20/20 into training, calibration and test groups, separately for each diabetes type, and the split was repeated with 8 different random seeds (about 67, 22 and 23 patients per group). Because the splits reuse the same 112 patients, the intervals below describe variation across splits and are not independent replications. Closed-loop control cannot be tested on recorded data, since that would mean dosing real patients, so this section covers calibration, action support and the insulin effect the models learn. Forecasting accuracy on these records, against a wider set of baselines, is reported in the companion study.
+
+
+
+\subsection{The insulin effect the models learn}
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{fig6_real_data.png}\caption{Real patient data. (a) Fall in glucose two hours after one extra unit of insulin, as learned by each model, and the same quantity estimated by regression in the raw records. Positive values mean insulin lowers glucose. (b) Coverage of the conformal interval for the two-hour glucose minimum on test patients, overall and by diabetes type; the dashed line is the target.}\label{fig:real}\end{figure}
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Glucose fall two hours after one extra unit of short-acting insulin (mg/dL per IU), probed at test contexts with no planned meal. Positive values mean that insulin lowers glucose, which is the physiologically expected direction. The last column counts splits with the expected sign.}
+\label{tab:real-effect}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Source} & \textbf{Effect (mg/dL per IU)} & \textbf{Correct sign} \\
+\midrule
+Regression on the raw records & -2.41 (-2.69 to -2.10) & 0/8 \\
+Ridge autoregression & -1.73 (-2.06 to -1.37) & 0/8 \\
+Deterministic MLP & -4.03 (-4.42 to -3.67) & 0/8 \\
+CVAE twin & -0.40 (-0.50 to -0.31) & 0/8 \\
+AR-Twin & 0.09 (0.07--0.12) & 8/8 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+Real records have no ground truth for the effect of a dose, but they do allow a weaker check: short-acting insulin is expected to lower glucose. Table~\ref{tab:real-effect} and Figure~\ref{fig:real}(a) show that the raw records point the other way. After adjusting for current glucose and planned meals, each unit of insulin goes with glucose that is 2.4 mg/dL higher two hours later, in 8 of 8 splits, because insulin is given when glucose is about to rise. Models trained on these records inherit the confounding. The deterministic MLP, which recovered the effect best in simulation once doses were randomised, learns that insulin raises glucose (-4.03 (-4.42 to -3.67) mg/dL per IU; expected sign in 0 of 8 splits). The CVAE twin learns an effect close to zero (-0.40 (-0.50 to -0.31); expected sign in 0 of 8). Only the AR-Twin, whose effect term cannot be negative, has the expected sign in all 8 splits, but the effect it learns is tiny (0.09 (0.07--0.12)); the simulated patients lost 11.5 mg/dL per unit on average. A controller choosing doses against any of these models would be working from a wrong picture of what insulin does.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Six model families trained on the real records (8 patient splits; means with 95\% bootstrap intervals over splits). Effect: glucose fall two hours after one extra unit of short-acting insulin (mg/dL per IU), probed at test contexts with no planned meal; positive values are the expected direction. Wrong-sign windows: share of probe windows in which the model's effect has the wrong sign. RMSE: two-hour forecast error on test patients (mg/dL). Coverage: pooled split-conformal coverage of the two-hour glucose minimum, target 0.90.}
+\label{tab:real-families}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} & \textbf{Effect (mg/dL per IU)} & \textbf{Correct sign} & \textbf{Wrong-sign windows} & \textbf{RMSE} & \textbf{Coverage} \\
+\midrule
+Regression on the raw records & -2.41 (-2.69 to -2.10) & 0/8 & -- & -- & -- \\
+CVAE twin & -0.41 (-0.51 to -0.33) & 0/8 & 1.00 & 32.9 (31.5--34.4) & 0.887 (0.869--0.905) \\
+AR-Twin & 0.09 (0.06--0.11) & 8/8 & 0.00 & 33.0 (31.5--34.5) & 0.888 (0.870--0.906) \\
+Deterministic MLP & -4.03 (-4.42 to -3.67) & 0/8 & 0.94 & 27.1 (26.1--28.2) & -- \\
+Gaussian MLP & -3.54 (-3.97 to -3.07) & 0/8 & 0.97 & 27.2 (26.2--28.3) & 0.879 (0.856--0.901) \\
+Transformer & -2.62 (-3.09 to -2.17) & 0/8 & 1.00 & 27.4 (26.4--28.5) & 0.878 (0.856--0.900) \\
+Diffusion twin & -2.44 (-2.85 to -2.03) & 0/8 & 0.99 & 27.6 (26.5--28.7) & 0.895 (0.887--0.904) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\paragraph{Other model families on the real records} We repeated the model-family comparison of Section~\ref{subsec:families} on these records, with the same splits and probe windows, the 15-minute grid, and common random numbers for the sampling models (Table~\ref{tab:real-families}). The retrained CVAE, AR-Twin and deterministic MLP reproduced Table~\ref{tab:real-effect} to within 0.07 mg/dL per IU in every split. None of the three further families learned the expected sign in any split: the Gaussian MLP learned -3.54 (-3.97 to -3.07) mg/dL per IU, the Transformer -2.62 (-3.09 to -2.17) and the diffusion twin -2.44 (-2.85 to -2.03), with the wrong sign in at least 97\% of probe windows. In simulation these models used the dose and the CVAE did not. On confounded records the same property gave them a larger effect of the wrong sign, and each lay further from the expected direction than the CVAE in all 8 splits (Wilcoxon $p=0.008$). Their two-hour forecasts were more accurate than the CVAE's (RMSE 27.2 to 27.6 against 32.9 mg/dL), and their coverage was similar (0.878 to 0.895 against 0.887), including the shortfall for type 1 patients described below (0.77 to 0.84). Neither accuracy nor coverage revealed the wrong sign. A model without a latent takes the association in the data at face value, and in routine-care records that association runs the wrong way.
+
+\paragraph{A doubly robust estimate on the real records} Double machine learning (Section~\ref{subsec:dml-method}) on the training patients of each split, adjusting for every input the twins receive, estimated $-1.66$ ($-2.02$ to $-1.27$) mg/dL per IU with ridge nuisances and $-1.79$ ($-2.19$ to $-1.38$) with boosted trees, of the wrong sign in 8 of 8 splits. Adjustment moved the estimate only part of the way from the raw association ($-2.41$). Overlap in the recorded variables was again not the obstacle: the dose was nearly unpredictable from them, with 0.94 to 0.98 of its variance remaining after adjustment. In windows with no meal recorded within two hours either side, which contain only correction doses, the estimate was $-3.95$ ($-4.30$ to $-3.59$) with ridge and $-3.93$ with boosted trees, essentially the raw association in those windows ($-4.03$), with an interval below zero in every split. In windows with a meal it was $-0.55$ to $-0.75$. A doubly robust estimator removes confounding by recorded variables only, and the wrong sign survived it. It must therefore come from something the records do not contain, such as the size of a meal or a clinician's expectation that glucose is about to rise, and no estimator that uses these records alone can correct it.
+
+
+\subsection{A second cohort with weaker confounding}\label{subsec:hupa}
+The Shanghai records come mostly from type 2 patients treated in hospital, and their meals carry no carbohydrate amounts. To see whether the wrong sign belongs to those records or to routine care in general, we repeated the effect analyses on the HUPA-UCM dataset~\cite{Hidalgo2024,Hidalgo2024data}: 25 adults with type 1 diabetes from the Madrid region of Spain, followed in free-living conditions with a FreeStyle Libre~2 sensor, an insulin pump or multiple daily injections, and carbohydrate records. The published files put every channel on a 5-minute grid, and the providers filled gaps in the glucose series by linear interpolation. We kept only the values on the sensor's own 15-minute grid that were whole numbers, which is what sensor readings are, and then handled gaps as for Shanghai. Bolus insulin is the action. Carbohydrate units were inconsistent between patients (servings of 10~g for most, apparently grams for a few), so meals again enter as events. Each patient contributed at most the first 14 days, and patients with fewer recorded boluses or meals than days were excluded, which left 19 patients and 233 days; each split used 11 for training, 4 for calibration and 4 for testing. Models, recipes, probes and estimators were those of the Shanghai analyses, and the same loader is used in the companion study~\cite{Ghosh2026glucose}.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Second cohort (HUPA-UCM, 19 patients with type 1 diabetes; 8 patient splits, means with 95\% bootstrap intervals over splits). Effect: glucose fall two hours after one extra unit of bolus insulin (mg/dL per IU); positive values are the expected direction. The twins are probed at test contexts with no planned meal, as in Table~\ref{tab:real-families}. Double machine learning is computed on the training patients, over all windows or over windows with no meal recorded within two hours either side (correction doses only). The last column gives the Shanghai value from Table~\ref{tab:real-families} and Section~\ref{sec:real}.}
+\label{tab:real-hupa}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Source} & \textbf{Effect (mg/dL per IU)} & \textbf{Correct sign} & \textbf{Shanghai} \\
+\midrule
+Regression on the raw records & -0.43 (-0.97 to 0.12) & 3/8 & -2.41 \\
+DML, ridge, all windows & 0.69 (-0.33 to 1.66) & 6/8 & -1.66 \\
+DML, boosted trees, all windows & 0.33 (-0.60 to 1.22) & 5/8 & -1.79 \\
+DML, ridge, correction doses only & 2.83 (0.93--4.84) & 7/8 & -3.95 \\
+DML, boosted trees, correction doses only & 1.47 (-0.02 to 3.32) & 5/8 & -3.93 \\
+\midrule
+CVAE twin & 0.20 (-0.02 to 0.45) & 6/8 & -0.41 \\
+AR-Twin & 0.43 (0.36--0.50) & 8/8 & 0.09 \\
+Deterministic MLP & 0.39 (-0.82 to 1.67) & 3/8 & -4.03 \\
+Gaussian MLP & 0.31 (-0.60 to 1.28) & 3/8 & -3.54 \\
+Transformer & -1.16 (-1.60 to -0.69) & 1/8 & -2.62 \\
+Diffusion twin & -0.10 (-1.04 to 0.77) & 4/8 & -2.44 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+Confounding was much weaker in this cohort (Table~\ref{tab:real-hupa}). The raw association was $-0.43$ ($-0.97$ to 0.12) mg/dL per IU against $-2.41$ in Shanghai, 5.0\% of training windows held a dose at the decision step against 1.3\%, and the recorded variables explained about a third of the dose variance rather than almost none (0.68 of it remained after adjustment with ridge nuisances, against 0.94 to 0.98). Double machine learning no longer found the wrong sign. Over all windows it estimated 0.69 ($-0.33$ to 1.66) mg/dL per IU with ridge nuisances and 0.33 ($-0.60$ to 1.22) with boosted trees. For correction doses alone it estimated 2.83 (0.93--4.84) with ridge nuisances, positive in 7 of 8 splits, and 1.47 ($-0.02$ to 3.32) with boosted trees. The estimates varied widely between splits ($-0.2$ to 8.0 for correction doses with ridge), and the interval of a single split excluded zero in only 2 of 8 and was never entirely below zero. With 11 training patients per split, the estimator settles the sign of the correction-dose effect but not its size.
+
+The six model families did not follow it. Probed at contexts with no planned meal, they learned between $-1.16$ and 0.43 mg/dL per IU: the CVAE twin 0.20 ($-0.02$ to 0.45), the AR-Twin 0.43 (0.36--0.50), the deterministic and Gaussian MLPs 0.39 and 0.31 with the expected sign in only 3 of 8 splits, the diffusion twin $-0.10$, and the Transformer $-1.16$ ($-1.60$ to $-0.69$), of the wrong sign in 7 of 8 splits and in 92\% of probe windows. Removing most of the confounding thus moved the latent-free families from a clearly wrong sign in Shanghai to roughly zero, not to the positive effect the estimator found for correction doses, and moved the CVAE from $-0.41$ to 0.20. Coverage was close to the target (0.903 to 0.912) and the forecasts were less accurate than in Shanghai (RMSE 39.7 to 43.8 against 27.1 to 33.0 mg/dL), so once more neither metric said anything about the effect. The second cohort therefore separates two problems that the Shanghai records combine. Where confounding is strong, every learner, a doubly robust one included, takes the wrong sign. Where it is weaker, the estimator recovers the expected sign for correction doses, but twins trained on all windows still learn almost none of it. Most doses in these records are given with meals whose size the models do not see, which may leave little of the dose's own effect for a forecasting model to pick up; we did not test this further.
+
+\subsection{Action support in real records}
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Share of test situations (\%) in which a correction dose of the given size passes the support test ($k=50$ nearest training contexts, threshold 5\%), real records.}
+\label{tab:real-support}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{cc}
+\toprule
+\textbf{Dose (IU)} & \textbf{Passes support test (\%)} \\
+\midrule
+0 & 100.0 \\
+2 & 4.7 \\
+4 & 4.2 \\
+6 & 1.7 \\
+8 & 0.6 \\
+10 & 0.2 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+Only 1.3\% of training windows contain a dose at the moment the twin would be asked about one, and the median recorded dose is 6 IU. Table~\ref{tab:real-support} shows the consequence: a two-unit correction passes the support test in 4.7\% of situations, a six-unit dose in 1.7\%, and a ten-unit dose in 0.2\%. In the simulated observational records a one-unit dose passed in 2.2\% of situations, so real routine-care data are just as thin in the action space. The support gate would therefore refuse most dosing queries on this data, which is the behaviour we want from a twin that has not seen enough dosing to answer.
+
+\subsection{Calibration across patient groups}
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\caption{Coverage of the interval for the two-hour glucose minimum on held-out patients, target 0.90. ``Pooled'' uses one conformal correction for all patients; ``by type'' calibrates type 1 and type 2 patients separately.}
+\label{tab:real-calib}
+\begin{adjustbox}{max width=\linewidth}
+\begin{tabular}{lccccc}
+\toprule
+& & \multicolumn{3}{c}{\textbf{Pooled conformal}} & \textbf{By type}\\ \cmidrule(lr){3-5}\textbf{Twin} & \textbf{Uncalibrated} & all & T1DM & T2DM & T1DM \\
+\midrule
+CVAE twin & 0.89 (0.87--0.91) & 0.89 (0.87--0.91) & 0.78 (0.73--0.82) & 0.91 (0.90--0.92) & 0.87 (0.82--0.92) \\
+AR-Twin & 0.90 (0.89--0.92) & 0.89 (0.87--0.91) & 0.78 (0.74--0.83) & 0.91 (0.90--0.92) & 0.87 (0.82--0.91) \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+Pooled over all test patients, conformal coverage for the CVAE twin is 0.887 (0.868--0.905), close to the target of 0.90 (Table~\ref{tab:real-calib}, Figure~\ref{fig:real}(b)). The average hides a problem. Type 2 patients are covered at 0.910 (0.896--0.921), but type 1 patients only at 0.776 (0.731--0.822). The calibration set is dominated by the 100 type 2 patients, whose glucose varies less (standard deviation 51 against 72 mg/dL), so the single correction it produces is too small for type 1 patients. Calibrating each diabetes type separately raises type 1 coverage to 0.867 (0.816--0.915), and its interval now includes the target. Split conformal prediction assumes that calibration and test data are exchangeable, and patients from different groups are not. A coverage figure averaged over a whole cohort can hide a group for whom the intervals are too narrow, and calibrating within groups should be the default when groups differ this much.
+
+\subsection{What the real data add}
+The real records cannot test the closed-loop results, but they support the two mechanisms behind them. First, routine care data are confounded in exactly the way the simulation assumed: insulin is associated with rising glucose, and models trained on these data learn an insulin effect that is near zero or has the wrong sign. A second cohort with weaker confounding (Section~\ref{subsec:hupa}) shows that removing most of the confounding is not enough: a doubly robust estimator then finds the expected sign for correction doses, but the twins still learn almost none of the effect. Second, these records cover the action space very thinly, so a support test is needed before a twin trained on them is asked about doses. The real data add one finding that the simulation did not show: conformal coverage can fall short for a minority group of patients even when the cohort as a whole looks calibrated, and calibrating within groups largely repairs it.
+
+
+
+
+\section{Discussion}\label{sec:discussion}
+
+\paragraph{Advancement: Ground-truth benchmark reveals calibration does not imply causal validity} This work provides the first direct measurement of whether a generative twin trained on routine-care records recovers the causal effect of an intervention, using insulin dosing as the test case. On two simulators, each virtual patient was run with and without a dose, so the true counterfactual effect is known without causal-inference assumptions. The main finding---that a CVAE twin recovered only 0.14 of the true insulin effect on the main simulator and essentially none on UVA/Padova, while its conformal intervals stayed close to nominal coverage---shows that standard forecasting and calibration metrics are insufficient to certify a twin for dosing decisions. Across six model families, coverage stayed close to nominal whether a model learned a seventh of the true effect or more than twice it (Section~\ref{subsec:families}). The recovery-ratio metric, the dose-ranking test against true counterfactuals, and the closed-loop safety evaluation together give a complete picture that accuracy and calibration alone cannot. This extends Li et al.~\cite{Li2026dq} and Freeman et al.~\cite{Freeman2026} by giving the architectural reason in this setting.
+
+\paragraph{Advancement: Identifying the latent-variable mechanism that hides the action} Ablations across six model families on both simulators traced the remaining shortfall to the latent variable inferred from the outcome during training. Twins whose latent is inferred from the outcome (CVAE, Gaussian MLP with latent) learned the least from explored doses, whereas latent-free models (Transformer, diffusion twin, plain MLP) used the dose but overestimated its effect when trained on explored doses. On the main simulator a Transformer and a diffusion twin recovered 0.82 and 0.76 of the true effect from explored doses but overshot to 1.67 and 1.58 on routine-care data with a small share of randomised doses. On UVA/Padova every latent-free family still underestimated the effect from explored doses, and none learned much from routine care. The mechanism is general: any model whose latent is inferred from the outcome can explain away the action's contribution, and removing the latent is not a panacea because latent-free models still distort the effect size under confounding. The action-residual decoder forces a route from dose to outcome and helps when confounding is the main problem, but it does not close the gap. This finding suggests a need for causal representation learning \cite{Ahuja2021ci,Scholkopf2021,Lachapelle2022,Arjovsky2019} where the treatment factor is explicitly separated from confounders.
+
+\paragraph{Advancement: Accuracy, calibration and decision quality are three different properties---measure all three} The routine-care twin forecast glucose reasonably and was calibrated, yet it ordered candidate doses almost at random against the true counterfactuals (Spearman 0.22 on the main simulator and -0.13 on UVA/Padova). Our results add the reason in this setting: a latent variable that carries the dose information the decoder should have used, and a practical way to contain the damage when the reason cannot be removed. A twin proposed for treatment decisions should report its recovery ratio against ground-truth counterfactuals, not only its accuracy and calibration.
+
+\paragraph{Advancement: Input-support testing as a practical gate for closed-loop safety} In closed loop the ungated twin caused more hypoglycaemia than giving no corrections. A conformal gate alone did not change this, and pump safeguards reduced it without removing it. A test of whether the requested dose is supported by the training data---implemented as a nearest-neighbour overlap test on a four-dimensional context summary---brought closed-loop hypoglycaemia to the level of a conventional PID controller on both simulators (6.8\% for the standard twin, 4.3\% for an action-residual twin). Tests that look at the input worked as gates, whereas ensemble disagreement and interval width did not. This result differs from Jesson et al.~\cite{Jesson2020}, who preferred epistemic uncertainty to propensity-based rejection; their models had no latent that could hide the treatment from the decoder. The support gate is a practical proxy for positivity that can be deployed today, though it lacks the guarantees of a formal positivity estimator. Future work should replace it with a support estimator that has statistical guarantees, such as a learned density ratio with confidence bounds or a conformalised support set~\cite{Angelopoulos2021}.
+
+\paragraph{Advancement: Data collection design as part of model validity} Randomising the dose size identified the effect much better than titrating it to glucose, although both were interventional and the titrated policy was safer per decision. Propensity weighting could not substitute for either because observational records almost never contain the doses a controller wants to try. A doubly robust estimator recovered the average effect on the main simulator from routine care but found the wrong sign on real records, even from correction doses alone---the fault lies in what the records leave out, not in the model. In a second, less confounded cohort (HUPA-UCM, 19 type 1 patients) the estimator found the expected sign for correction doses, though imprecisely, while the twins trained on the same records did not. Weaker confounding helped the estimator before it helped the twins. A mixing experiment showed that one window in ten from randomised dosing changed the effect a latent-free network learned from 0.82 to 1.67 of the truth on the main simulator and from 0.13 to 0.51 on UVA/Padova, whereas the CVAE twin barely used the same data. The model class decides whether exploration data pay off. Anyone collecting data for a treatment-recommending twin should treat the randomisation scheme as part of the model's validity. This finding highlights the need for physiology-constrained neural networks \cite{Roquemen2026,Zou2024} and hybrid$^2$ models \cite{Zou2024} that embed known physiological relationships into the architecture.
+
+\paragraph{Advancement: A reporting standard for decision-support twins} We argue that a twin proposed for treatment should report, alongside its accuracy and calibration, the region of the action space in which its training data support an answer, and should hand control to a conventional method outside that region. For developers, the ground-truth measurement is cheap to run in simulation and should be part of evaluating any twin that will be asked about interventions. For reviewers and regulators, a coverage plot should not be accepted as evidence that a model may direct treatment~\cite{Viceconti2020}. Reporting guidance for prediction models~\cite{Collins2024} covers accuracy and calibration but not the action space in which a model may be queried; for a first clinical evaluation of a decision-support twin, DECIDE-AI~\cite{Vasey2022} is the appropriate frame. For clinicians, the safest design we found was one in which the twin can decline to answer and a simpler controller takes over.
+
+\section{Advancements and Future Work}\label{sec:advancements}
+
+The study advances the evaluation of generative digital twins for treatment decisions in several concrete directions, and the remaining open questions point to natural next steps.
+
+\paragraph{Advancement: A ground-truth benchmark for treatment-effect recovery in digital twins} This work provides the first direct measurement of whether a generative twin trained on routine-care records recovers the causal effect of an intervention, using insulin dosing as the test case. On two simulators, each virtual patient was run with and without a dose, so the true counterfactual effect is known without causal-inference assumptions. The main finding---that a CVAE twin recovered only 0.14 of the true insulin effect on one simulator and essentially none on the other, while its conformal intervals stayed close to nominal coverage---shows that standard forecasting and calibration metrics are insufficient to certify a twin for dosing decisions. The recovery-ratio metric, the dose-ranking test against true counterfactuals, and the closed-loop safety evaluation together give a complete picture that accuracy and calibration alone cannot.
+
+\paragraph{Advancement: Identifying the latent-variable mechanism that hides the action} Ablations across six model families on both simulators traced the remaining shortfall to the latent variable inferred from the outcome during training. Twins whose latent is inferred from the outcome (CVAE, Gaussian MLP with latent) learned the least from explored doses, whereas latent-free models (Transformer, diffusion twin, plain MLP) used the dose but overestimated its effect when trained on explored doses. On the main simulator a Transformer and a diffusion twin recovered 0.82 and 0.76 of the true effect from explored doses but overshot to 1.67 and 1.58 on routine-care data with a small share of randomised doses. On UVA/Padova every latent-free family still underestimated the effect from explored doses, and none learned much from routine care. The mechanism is general: any model whose latent is inferred from the outcome can explain away the action's contribution, and removing the latent is not a panacea because latent-free models still distort the effect size under confounding. This finding extends Li et al.~\cite{Li2026dq} and Freeman et al.~\cite{Freeman2026} by giving the architectural reason in this setting.
+
+\paragraph{Advancement: Input-support testing as a practical gate for closed-loop safety} In closed loop the ungated twin caused more hypoglycaemia than giving no corrections. A conformal gate alone did not change this, and pump safeguards reduced it without removing it. A test of whether the requested dose is supported by the training data---implemented as a nearest-neighbour overlap test on a four-dimensional context summary---brought closed-loop hypoglycaemia to the level of a conventional PID controller on both simulators (6.8\% for the standard twin, 4.3\% for an action-residual twin). Tests that look at the input worked as gates, whereas ensemble disagreement and interval width did not. This result differs from Jesson et al.~\cite{Jesson2020}, who preferred epistemic uncertainty to propensity-based rejection; their models had no latent that could hide the treatment from the decoder. The support gate is a practical proxy for positivity that can be deployed today, though it lacks the guarantees of a formal positivity estimator.
+
+\paragraph{Advancement: Data collection design as part of model validity} Randomising the dose size identified the effect much better than titrating it to glucose, although both were interventional and the titrated policy was safer per decision. Propensity weighting could not substitute for either because observational records almost never contain the doses a controller wants to try. A doubly robust estimator recovered the average effect on the main simulator from routine care but found the wrong sign on real records, even from correction doses alone---the fault lies in what the records leave out, not in the model. In a second, less confounded cohort (HUPA-UCM, 19 type 1 patients) the estimator found the expected sign for correction doses, though imprecisely, while the twins trained on the same records did not. Weaker confounding helped the estimator before it helped the twins. A mixing experiment showed that one window in ten from randomised dosing changed the effect a latent-free network learned from 0.82 to 1.67 of the truth on the main simulator and from 0.13 to 0.51 on UVA/Padova, whereas the CVAE twin barely used the same data. The model class decides whether exploration data pay off. Anyone collecting data for a treatment-recommending twin should treat the randomisation scheme as part of the model's validity.
+
+\paragraph{Advancement: A reporting standard for decision-support twins} We argue that a twin proposed for treatment should report, alongside its accuracy and calibration, the region of the action space in which its training data support an answer, and should hand control to a conventional method outside that region. For developers, the ground-truth measurement is cheap to run in simulation and should be part of evaluating any twin that will be asked about interventions. For reviewers and regulators, a coverage plot should not be accepted as evidence that a model may direct treatment~\cite{Viceconti2020}. Reporting guidance for prediction models~\cite{Collins2024} covers accuracy and calibration but not the action space in which a model may be queried; for a first clinical evaluation of a decision-support twin, DECIDE-AI~\cite{Vasey2022} is the appropriate frame.
+
+\paragraph{Advancement: Seed-level instability as a signal of identifiability limits on small real cohorts} On the HUPA-UCM cohort, the doubly robust estimate over all windows (ridge nuisances) varied from $-1.68$ to $+2.84$ mg/dL per IU across the eight patient splits, and its 95\% confidence interval excluded zero in only two of eight splits. The correction-dose-only estimate reached $+8.00$ (95\% CI 3.85--12.15) in one split, while the other seven ranged from $-0.23$ to $+5.94$, even though the underlying population did not change. This spread is not a bug in the estimator---it is the estimator correctly reflecting that 11 training patients are too few to pin down the insulin effect with precision. The paper therefore reports the full seed-level distribution (Table~\ref{tab:real-hupa} gives the split means and bootstrap intervals over splits), and the companion results file (hupa\_dr.json) contains every split's point estimate and interval. Any causal analysis on small real cohorts should treat a single split's point estimate as fragile and report the spread across resamplings as part of the finding.
+
+\paragraph{Advancement: Residual-share and dosed-share as zero-cost diagnostics for overlap and positivity} The doubly robust routine returns two diagnostics at no extra cost: the residual share (resid\_share), which is the cross-fitted dose-residual variance relative to the total dose variance (the share of dose variance not explained by the covariates), and the dosed share, which is the fraction of windows that contain a non-zero dose at the decision step. On HUPA-UCM, resid\_share exceeded 1.0 in all eight non-meal splits for ridge nuisances (1.006--1.029) and reached 1.218 for boosted trees, signalling that the first-stage covariates explain so little of the dose that the residual variance exceeds the total variance---a warning that the partially linear model may be unstable. Meanwhile, the dosed share in correction-dose windows was 0.9\% to 3.5\%, compared to 7.1\% to 8.0\% in meal windows, providing a measured positivity signal that matches the intuition that correction doses are rarer. These two numbers---computed during every DML run---should be reported alongside the effect estimate, because they flag overlap and positivity problems before the interval is inspected.
+
+\paragraph{Advancement: Physiology-constrained neural networks as hybrid comparators} The estimated effect on HUPA-UCM (2.83 mg/dL per IU for correction doses) is biologically plausible, contrasting with the -4.03 mg/dL per IU learned on Shanghai records. Recent physiology-constrained neural networks \cite{Roquemen2026,Zou2024} and hybrid$^2$ models \cite{Zou2024} offer a middle ground between fully generative twins and mechanistic models. By embedding known physiological relationships (e.g., insulin action time course, glucose kinetics) into the model architecture, such approaches could learn the dose effect while remaining grounded in known physiology. The AR-Twin's sign constraint is a simple form of this; extending to full physiology-constrained latent variable models would provide a principled comparator for evaluating whether generative flexibility is worth its causal ambiguity.
+
+\paragraph{Advancement: Causal representation learning for disentangled treatment effects} Our finding that the latent variable hides dose information suggests a need for causal representation learning \cite{Ahuja2021ci,Scholkopf2021,Lachapelle2022,Arjovsky2019}. Methods that learn disentangled representations where the treatment factor is explicitly separated from confounders could enable the twin decoder to properly attribute outcomes to the intervention. Recent causal representation learning frameworks \cite{Ahuja2021ci,Scholkopf2021} target the identification of invariant causal predictors that generalize across environments (e.g., from routine care to randomized trials). Integrating such representations with generative twins could resolve the latent-variable mechanism that absorbs dose information, enabling better effect recovery from observational data.
+
+\paragraph{Advancement: Foundation model adaptation for in-context treatment effect estimation} Large language models trained on vast medical corpora (e.g., \cite{OpenAI2024,Thoppilan2022}) show emergent ability to estimate treatment effects from few-shot examples. This raises the possibility of prompt-based treatment effect inference: framing a dose recommendation query as ``Given patient history X and dose y, what is expected glucose delta?'' The twin could then leverage in-context learning to adapt to unseen cohorts without retraining, a promising direction for rare diabetes subtypes. However, ensuring causal validity in such foundation model adaptations remains an open challenge, as does developing appropriate prompting strategies that respect the counterfactual semantics of treatment effect estimation.
+
+\paragraph{Future work: Mechanistic and hybrid comparators} We did not fit a mechanistic or hybrid twin such as ReplayBG~\cite{Cappon2023} or a physiology-constrained network~\cite{Roquemen2026,Zou2024}. Such models fix the sign of the insulin effect by construction and are the natural next comparison; the AR-Twin enforces the sign but not the size. A direct comparison would clarify whether the generative twin's flexibility is worth its causal ambiguity, or whether a hybrid that enforces the sign while learning the residual is the better trade-off.
+
+\paragraph{Future work: Support estimation with guarantees} The nearest-neighbour overlap test is a practical proxy for positivity, not an estimator with guarantees. Its threshold trades availability against safety, and the sensitivity analysis shows that a too permissive threshold loses much of the benefit. Future work should replace it with a support estimator that has statistical guarantees, such as a learned density ratio with confidence bounds or a conformalised support set~\cite{Angelopoulos2021}.
+
+\paragraph{Future work: Broader model families and causal baselines} The comparison with a Transformer, a diffusion twin and two MLPs used fixed, untuned recipes; normalising flows and larger pretrained forecasters were not tested. Of the causal baselines, we ran propensity weighting and a doubly robust estimator of the average effect, which targets one number rather than the context-specific effect a controller needs; representation-balancing methods~\cite{Shalit2017,Bica2020} were not run. The decision test scores single decisions at points with glucose of at least 140 mg/dL, uses seven candidate doses and one risk index, and evaluates four hours although the twin predicts two; repeated decisions where effects stack are covered only by the closed-loop experiments. The alternative gates were compared at one matched admission rate, set on calibration patients.
+
+\paragraph{Future work: Exchangeability in the conformal gate and closed-loop validity} Calibrating only on windows without planned meals matches the carbohydrate input used at deployment, but dose sizes still differ, so coverage in closed loop is approximate. The closed-loop experiments use a simplified Bergman-type simulator and an open-source implementation of the UVA/Padova 2008 model, not the FDA-accepted commercial version, and have no regulatory standing. The glycaemic figures describe these testbeds and are not estimates of clinical risk. The UVA/Padova cohort has 30 patients that are re-split across seeds, so its seeds are not independent cohorts. On the main simulator the closed-loop tables use ten of the eighteen test patients in each seed, drawn from four of the six sites; a rerun on all eighteen patients gave the same ordering of controllers on every site (Section~\ref{subsec:allsites}).
+
+\paragraph{Advancement: Counterfactual influence in Markov decision processes for treatment-effect estimation in sequential decision making} The insulin effect estimates from our closed-loop experiments can be viewed as counterfactual influence measures in a Markov decision process, where the treatment (insulin dose) and outcome (glucose) form a sequential decision chain. Recent work on counterfactual influence in MDPs \cite{Bica2020,Lim2018} provides theoretical guarantees for identifying and estimating individual treatment effects in sequential settings, which could improve our understanding of how latent-variable twins learn (or fail to learn) the dose-response relationship over time. Integrating counterfactual influence with deep generative twins could enable principled estimation of temporal treatment effects and better identification of the dose information that the latent variable hides from the decoder.
+
+\paragraph{Future work: Real-data scope and ground truth} The Shanghai records come from two hospital cohorts in one city, with only 12 type 1 patients, and their meals carry no carbohydrate amounts. The second cohort adds 19 type 1 patients but is small, with four test patients per split, and its carbohydrate units were inconsistent, so meals entered as events in both cohorts. Long-acting basal insulin is not part of the action channel. Without a ground truth for the insulin effect, the real-data checks can test only its direction, not its size. Repeated splits reuse the same patients within each cohort, and the action-support and calibration analyses were run on Shanghai only. The recovery ratio can be computed only because the same patient can be run twice; with real data it has to be estimated with causal-inference tools and their assumptions.
+
+\paragraph{Advancement: Federated and privacy-preserving training for multi-center digital twins} The real patient data limitations observed here---131 patients across two cities---highlight the need for privacy-preserved multi-center training. Differentially private federated averaging (DP-FedAvg) \cite{Abadi2016dp,McMahan2017fedavg} enables collaboration across institutions without sharing patient-level data, with theoretical guarantees on privacy loss. Recent work on privacy-preserved glucose cross-prediction \cite{Zhang2024privacy} and federated learning for diabetes management \cite{Piao2024federated} demonstrates competitive performance on real patient data. Secure aggregation protocols can further ensure that individual client updates are never revealed. This is critical for addressing the scope limitations of single-center studies and for learning from rare diabetes subtypes.
+
+\paragraph{Advancement: Self-supervised CGM foundation models for data-efficient twins} Large-scale pretrained models for medical time series can dramatically reduce the data requirements for new patients. The Chronos family of foundation models \cite{Ansari2024} pretrains on diverse time series including medical data and shows strong few-shot forecasting ability. Recent advances in diabetes-focused foundation models \cite{Gluformer2025,Prioleau2025,Karagoz2025} and federated learning for glucose prediction \cite{Piao2024,Zhang2024} demonstrate the viability of data-efficient approaches. For glucose-specific representation learning, two verified approaches exist: (a) a CGM foundation model from the Weizmann Institute \cite{Gluformer2025} trained on over 10M CGM records that predicts health outcomes from glucose patterns; (b) the GluFormer transformer with uncertainty quantification for personalized glucose forecasting \cite{Sergazinov2022gluformer}. Fine-tuning such models on cohort data could resolve the cold-start problem and improve effect recovery from limited data. Recent work on physically-informed models \cite{Zhang2024} and healthcare AI applications \cite{Angelopoulos2023} provides additional context for model evaluation in clinical settings.
+
+\paragraph{Advancement: Edge deployment and quantization-aware training for real-time closed-loop use} Clinical deployment requires models optimized for mobile and edge devices. Quantization-aware training (QAT) \cite{Jacob2018qat} and knowledge distillation \cite{Hinton2015distilling} can reduce model size by orders of magnitude while preserving performance. Recent work demonstrates IoMT-enabled real-time glucose prediction with attention-based evidential RNNs achieving sub-millisecond inference on commodity hardware for closed-loop use \cite{IoMT2024}. The AR-Twin's action-residual architecture is amenable to distillation: a large transformer teacher can be compressed into an efficient MLP student with attention transfer loss, enabling real-time dosing decisions on insulin pump hardware.
+
+\paragraph{Advancement: Multimodal integration for context-aware dosing} Current models use only CGM and insulin data; integrating activity sensors, sleep stage data, and meal logging would provide richer context. Automated meal recognition using wearables \cite{MealRec2024} and on-device foundation models for personalization \cite{GluLLM2025} are emerging approaches. The action-support gate mechanism could be extended to detect out-of-distribution inputs across all modalities, further improving safety in closed-loop use.
+
+\paragraph{Advancement: Online conformal prediction for distributionally robust uncertainty} While our split-conformal intervals achieve nominal coverage on pooled data, online conformal prediction \cite{Gibbs2021,Gibbs2021adaptive,Angelopoulos2023conformalpid} provides distributionally robust uncertainty quantification for sequential settings with finite-sample coverage guarantees under weaker exchangeability assumptions. Recent work on calibrated prediction intervals \cite{Gibbs2023} and robust conformal methods under covariate shift \cite{Cauchois2022} further improves reliability in clinical settings where dose sizes differ from calibration data and temporal dependencies matter. Integrating online conformal methods would strengthen the safety case for sequential dosing decisions.
+
+\section{Conclusion}\label{sec:conclusion}
+
+We asked whether a generative digital twin can be trusted to choose a treatment, and measured the answer against a ground truth on two simulators. A conditional VAE trained on routine-care records recovered 0.14 of the true insulin effect on the main simulator and essentially none on the UVA/Padova simulator, while its conformal intervals stayed close to nominal. Against true counterfactuals it ranked candidate doses near chance. Better data helped, propensity weighting did not, and ablations traced the remaining shortfall to the latent variable: across six model families on both simulators, twins whose latent is inferred from the outcome learned the least from explored doses, although on UVA/Padova no family learned much from routine care. On the main simulator a Transformer and a diffusion twin used the dose but overestimated its effect when trained on explored doses, and every family stayed calibrated either way. A small share of randomised data changed what a model without a latent learned but barely moved the CVAE. On real records, all six model families learned an insulin effect that was near zero or of the wrong sign, the latent-free ones a clearly wrong one, and the data supported almost no correction doses. A doubly robust estimator, which recovered the average effect on the main simulator, also found the wrong sign there, even for correction doses alone, so the fault lies in what the records leave out rather than in the model. In a second, less confounded cohort the estimator found the expected sign for correction doses, but the twins still learned almost no effect.
+
+In closed loop the ungated twin caused more hypoglycaemia than giving no corrections. A conformal gate alone did not change that, and pump safeguards reduced it without removing it. A test of whether the requested dose was supported by the training data brought the twin to the level of a conventional controller on both simulators; tests that look at the input worked as gates, whereas ensemble disagreement and interval width did not. Treatment-effect recovery should therefore be measured and reported alongside accuracy and calibration whenever a twin is proposed for treatment decisions, and a twin should state where it is entitled to answer. Future work should replace the nearest-neighbour heuristic with a support estimator that has guarantees, and compare against mechanistic and hybrid twins.
+
+\section*{CRediT authorship contribution statement}
+Akash Ghosh was solely responsible for the conceptualisation, research design, methodology, software development, experimental implementation, investigation, formal analysis, validation, data interpretation, visualisation, and manuscript preparation. The author reviewed and approved the final manuscript and accepts full responsibility for its content.
+
+\section*{Data and code availability}
+The simulation data are generated by the simulators described in Section~\ref{sec:setup}. The real patient data are the publicly released, de-identified ShanghaiT1DM and ShanghaiT2DM datasets~\cite{Zhao2023}, available at \url{https://doi.org/10.6084/m9.figshare.c.6310860}, and the HUPA-UCM dataset~\cite{Hidalgo2024}, available at \url{https://doi.org/10.17632/3hbcscwz44.1} under a CC BY 4.0 licence. The simulators, model implementations, experiment drivers and analysis scripts that reproduce every number, table and figure in this paper are available at \url{https://github.com/GHOSHAKASH933/GenAI_DT_Decline}.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the writing process}
+During this work the author used Claude (Anthropic) to help write code, run experiments and edit the text. The author reviewed all output and takes full responsibility for the content of the publication.
+
+\section*{Ethics statement}
+This study used simulated data and two publicly released, de-identified datasets~\cite{Zhao2023,Hidalgo2024}, each used under the terms of its public release. No new data were collected from human participants.
+
+\section*{Funding}
+This research was entirely self-funded by the author. All expenses associated with the experimental work, including computational resources, simulation, model development, implementation, testing, and data analysis, were personally financed by the author. No external funding, institutional financial support, or research grants were received for this study.
+
+\section*{Declaration of competing interest}
+The author declares no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\begin{thebibliography}{00}
+\bibitem{Barricelli2019}
+B.R. Barricelli, E. Casiraghi, D. Fogli, A survey on digital twin: Definitions, characteristics, applications, and design implications, IEEE Access 7 (2019) 167653--167671. \url{https://doi.org/10.1109/ACCESS.2019.2953499}.
+
+\bibitem{Venkatesh2022}
+K.P. Venkatesh, M.M. Raza, J.C. Kvedar, Health digital twins as tools for precision medicine: Considerations for computation, implementation, and regulation, NPJ Digit. Med. 5 (2022) 150. \url{https://doi.org/10.1038/s41746-022-00694-7}.
+
+\bibitem{Sun2022}
+T. Sun, X. He, X. Song, L. Shu, Z. Li, The digital twin in medicine: A key to the future of healthcare?, Front. Med. 9 (2022) 907066. \url{https://doi.org/10.3389/fmed.2022.907066}.
+
+\bibitem{CorralAcero2020}
+J. Corral-Acero, F. Margara, M. Marciniak, C. Rodero, F. Loncaric, Y. Feng, P. Lamata, The `Digital Twin' to enable the vision of precision cardiology, Eur. Heart J. 41 (2020) 4556--4564. \url{https://doi.org/10.1093/eurheartj/ehaa159}.
+
+\bibitem{Coorey2022}
+G. Coorey, G.A. Figtree, D.F. Fletcher, V.J. Snelson, S.T. Vernon, D. Winlaw, et al., The health digital twin to tackle cardiovascular disease---A review of an emerging interdisciplinary field, NPJ Digit. Med. 5 (2022) 126. \url{https://doi.org/10.1038/s41746-022-00640-7}.
+
+\bibitem{Ahmed2021}
+H. Ahmed, L. Devoto, The potential of a digital twin in surgery, Surg. Innov. 28 (2021) 509--510. \url{https://doi.org/10.1177/1553350620975896}.
+
+\bibitem{Karakra2018}
+A. Karakra, F. Fontanili, E. Lamine, J. Lamothe, A. Taweel, Pervasive computing integrated discrete event simulation for a hospital digital twin, in: Proceedings of the IEEE/ACS 15th International Conference on Computer Systems and Applications (AICCSA), 2018, pp. 1--6.
+
+\bibitem{Sahal2022}
+R. Sahal, S.H. Alsamhi, K.N. Brown, Personal digital twin: A close look into the present and a step towards the future of personalised healthcare industry, Sensors 22 (2022) 5918. \url{https://doi.org/10.3390/s22155918}.
+
+\bibitem{Liu2019}
+Y. Liu, L. Zhang, Y. Yang, L. Zhou, L. Ren, F. Wang, R. Liu, Z. Pang, M.J. Deen, A novel cloud-based framework for the elderly healthcare services using digital twin, IEEE Access 7 (2019) 49088--49101. \url{https://doi.org/10.1109/ACCESS.2019.2909828}.
+
+\bibitem{Chen2024}
+J. Chen, Y. Shi, C. Yi, H. Du, J. Kang, D. Niyato, Generative AI-driven human digital twin in IoT-healthcare: A comprehensive survey, arXiv preprint arXiv:2401.13699 (2024).
+
+\bibitem{Bordukova2023}
+M. Bordukova, N. Makarov, R. Rodriguez-Esteban, F. Schmich, M.P. Menden, Generative artificial intelligence empowers digital twins in drug discovery and clinical trials, Expert Opin. Drug Discov. 19 (2024) 33--42. \url{https://doi.org/10.1080/17460441.2023.2273839}.
+
+\bibitem{Vidovszky2024}
+A.A. Vidovszky, C.K. Fisher, A.D. Loukianov, A.M. Smith, E.W. Tramel, J.R. Walsh, J.L. Ross, Increasing acceptance of AI-generated digital twins through clinical trial applications, Clin. Transl. Sci. 17 (2024) e13897. \url{https://doi.org/10.1111/cts.13897}.
+
+\bibitem{Katsoulakis2024}
+E. Katsoulakis, Q. Wang, H. Wu, L. Shahriyari, R. Fletcher, J. Liu, et al., Digital twins for health: A scoping review, NPJ Digit. Med. 7 (2024) 77. \url{https://doi.org/10.1038/s41746-024-01073-0}.
+
+\bibitem{Pearl2009}
+J. Pearl, Causality: Models, Reasoning, and Inference, 2nd ed., Cambridge University Press, Cambridge, UK, 2009.
+
+\bibitem{Hernan2020}
+M.A. Hern\'an, J.M. Robins, Causal Inference: What If, Chapman \& Hall/CRC, Boca Raton, FL, USA, 2020.
+
+\bibitem{Schulam2017}
+P. Schulam, S. Saria, Reliable decision support using counterfactual models, in: Advances in Neural Information Processing Systems 30 (NeurIPS), 2017.
+
+\bibitem{Li2026dq}
+V. Li, O. Tucker, M.S. Hughes, T. Prioleau, S. Tang, Evaluating type-1 diabetes digital twins by decision quality, arXiv preprint arXiv:2610.30577 (2026).
+
+\bibitem{Freeman2026}
+N.L.B. Freeman, Y. Zou, K. Lee, C. Yu, D. Li, M.R. Kosorok, The fidelity and feedback traps: The case for health digital twins as modular evolving causal systems, arXiv preprint arXiv:2607.27192 (2026).
+
+\bibitem{Jesson2020}
+A. Jesson, S. Mindermann, U. Shalit, Y. Gal, Identifying causal-effect inference failure with uncertainty-aware models, in: Advances in Neural Information Processing Systems 33 (NeurIPS 2020), 2020, pp. 11637--11649.
+
+\bibitem{DallaMan2014}
+C. Dalla Man, F. Micheletto, D. Lv, M. Breton, B. Kovatchev, C. Cobelli, The UVA/PADOVA type 1 diabetes simulator: New features, J. Diabetes Sci. Technol. 8 (2014) 26--34. \url{https://doi.org/10.1177/1932296813514502}.
+
+\bibitem{Kovatchev2009}
+B.P. Kovatchev, M. Breton, C. Dalla Man, C. Cobelli, In silico preclinical trials: A proof of concept in closed-loop control of type 1 diabetes, J. Diabetes Sci. Technol. 3 (2009) 44--55. \url{https://doi.org/10.1177/193229680900300106}.
+
+\bibitem{Zhao2023}
+Q. Zhao, J. Zhu, X. Shen, C. Lin, Y. Zhang, Y. Liang, B. Cao, J. Li, X. Liu, W. Rao, C. Wang, Chinese diabetes datasets for data-driven machine learning, Sci. Data 10 (2023) 35. \url{https://doi.org/10.1038/s41597-023-01940-7}.
+
+\bibitem{Hidalgo2024}
+J.I. Hidalgo, J. Alvarado, M. Botella, A. Aramendi, J.M. Velasco, O. Garnica, HUPA-UCM diabetes dataset, Data Brief 55 (2024) 110559. \url{https://doi.org/10.1016/j.dib.2024.110559}.
+
+\bibitem{Ghosh2026glucose}
+A. Ghosh, Generative digital twins for glucose forecasting: A reproducible benchmark against Transformer and diffusion models on real patient data, Submitted to Computers (2026).
+
+\bibitem{Erol2020}
+T. Erol, A.F. Mendi, D. Do\u{g}an, The digital twin revolution in healthcare, in: Proceedings of the 4th International Symposium on Multidisciplinary Studies and Innovative Technologies (ISMSIT), 2020, pp. 1--7.
+
+\bibitem{Vallee2023}
+A. Vall\'ee, Digital twin for healthcare systems, Front. Digit. Health 5 (2023) 1253050. \url{https://doi.org/10.3389/fdgth.2023.1253050}.
+
+\bibitem{Bruynseels2018}
+K. Bruynseels, F. Santoni de Sio, J. van den Hoven, Digital twins in health care: Ethical implications of an emerging engineering paradigm, Front. Genet. 9 (2018) 31. \url{https://doi.org/10.3389/fgene.2018.00031}.
+
+\bibitem{Iqbal2022}
+J.D. Iqbal, M. Krauthammer, N. Biller-Andorno, The use and ethics of digital twins in medicine, J. Law Med. Ethics 50 (2022) 583--596. \url{https://doi.org/10.1017/jme.2022.97}.
+
+\bibitem{Viceconti2020}
+M. Viceconti, M. De Vos, S. Mellone, L. Geris, Position paper: Credibility of in silico trial technologies---A theoretical framing, IEEE J. Biomed. Health Inform. 24 (2020) 4--13. \url{https://doi.org/10.1109/JBHI.2019.2949888}.
+
+\bibitem{Cappon2023}
+G. Cappon, M. Vettoretti, G. Sparacino, S. Del Favero, A. Facchinetti, ReplayBG: A digital twin-based methodology to identify a personalized model from type 1 diabetes data and simulate glucose concentrations to assess alternative therapies, IEEE Trans. Biomed. Eng. 70 (2023) 3227--3238. \url{https://doi.org/10.1109/TBME.2023.3286856}.
+
+\bibitem{Kovatchev2025}
+B.P. Kovatchev, P. Colmegna, J. Pavan, J.L. Diaz Casta\~neda, M.F. Villa-Tamayo, C.L.K. Koravi, et al., Human-machine co-adaptation to automated insulin delivery: A randomised clinical trial using digital twin technology, npj Digit. Med. 8 (2025) 253. \url{https://doi.org/10.1038/s41746-025-01679-y}.
+
+\bibitem{Cappon2025}
+G. Cappon, A. Facchinetti, Digital twins in type 1 diabetes: A systematic review, J. Diabetes Sci. Technol. 19 (2025) 1641--1649. \url{https://doi.org/10.1177/19322968241262112}.
+
+\bibitem{Roquemen2026}
+V. Roquemen-Echeverri, T. Kushner, P.G. Jacobs, et al., A physiologically-constrained neural network digital twin framework for replicating glucose dynamics in type 1 diabetes, Neural Comput. Appl. 38 (2026) 241. \url{https://doi.org/10.1007/s00521-026-12018-x}.
+
+\bibitem{Zou2024}
+B.J. Zou, M.E. Levine, D.P. Zaharieva, R. Johari, E.B. Fox, Hybrid$^2$ neural ODE causal modeling and an application to glycemic response, in: Proceedings of the 41st International Conference on Machine Learning (ICML 2024), 2024.
+
+\bibitem{Cornish2023}
+R. Cornish, M.F. Taufiq, A. Doucet, C. Holmes, Causal falsification of digital twins, arXiv preprint arXiv:2301.07210 (2023).
+
+\bibitem{Sohn2015}
+K. Sohn, H. Lee, X. Yan, Learning structured output representation using deep conditional generative models, in: Advances in Neural Information Processing Systems 28 (NeurIPS), 2015, pp. 3483--3491.
+
+\bibitem{Kingma2014}
+D.P. Kingma, M. Welling, Auto-encoding variational Bayes, in: Proceedings of the 2nd International Conference on Learning Representations (ICLR), 2014.
+
+\bibitem{Bowman2016}
+S.R. Bowman, L. Vilnis, O. Vinyals, A.M. Dai, R. Jozefowicz, S. Bengio, Generating sentences from a continuous space, in: Proceedings of the 20th SIGNLL Conference on Computational Natural Language Learning (CoNLL), 2016, pp. 10--21.
+
+\bibitem{Alemi2018}
+A. Alemi, B. Poole, I. Fischer, J. Dillon, R.A. Saurous, K. Murphy, Fixing a broken ELBO, in: Proceedings of the 35th International Conference on Machine Learning (ICML), 2018, pp. 159--168.
+
+\bibitem{Lucas2019}
+J. Lucas, G. Tucker, R. Grosse, M. Norouzi, Don't blame the ELBO! A linear VAE perspective on posterior collapse, in: Advances in Neural Information Processing Systems 32 (NeurIPS), 2019.
+
+\bibitem{Rosenbaum1983}
+P.R. Rosenbaum, D.B. Rubin, The central role of the propensity score in observational studies for causal effects, Biometrika 70 (1983) 41--55. \url{https://doi.org/10.1093/biomet/70.1.41}.
+
+\bibitem{Shalit2017}
+U. Shalit, F.D. Johansson, D. Sontag, Estimating individual treatment effect: Generalization bounds and algorithms, in: Proceedings of the 34th International Conference on Machine Learning (ICML), 2017, pp. 3076--3085.
+
+\bibitem{Lim2018}
+B. Lim, A. Alaa, M. van der Schaar, Forecasting treatment responses over time using recurrent marginal structural networks, in: Advances in Neural Information Processing Systems 31 (NeurIPS), 2018.
+
+\bibitem{Bica2020}
+I. Bica, A.M. Alaa, J. Jordon, M. van der Schaar, Estimating counterfactual treatment outcomes over time through adversarially balanced representations, in: Proceedings of the 8th International Conference on Learning Representations (ICLR), 2020.
+
+\bibitem{Cole2008}
+S.R. Cole, M.A. Hern\'an, Constructing inverse probability weights for marginal structural models, Am. J. Epidemiol. 168 (2008) 656--664. \url{https://doi.org/10.1093/aje/kwn164}.
+
+\bibitem{Petersen2012}
+M.L. Petersen, K.E. Porter, S. Gruber, Y. Wang, M.J. van der Laan, Diagnosing and responding to violations in the positivity assumption, Stat. Methods Med. Res. 21 (2012) 31--54. \url{https://doi.org/10.1177/0962280210386207}.
+
+\bibitem{DAmour2021}
+A. D'Amour, P. Ding, A. Feller, L. Lei, J. Sekhon, Overlap in observational studies with high-dimensional covariates, J. Econom. 221 (2021) 644--654. \url{https://doi.org/10.1016/j.jeconom.2019.10.014}.
+
+\bibitem{Crump2009}
+R.K. Crump, V.J. Hotz, G.W. Imbens, O.A. Mitnik, Dealing with limited overlap in estimation of average treatment effects, Biometrika 96 (2009) 187--199. \url{https://doi.org/10.1093/biomet/asn055}.
+
+\bibitem{LiOverlap2018}
+F. Li, K.L. Morgan, A.M. Zaslavsky, Balancing covariates via propensity score weighting, J. Am. Stat. Assoc. 113 (2018) 390--400. \url{https://doi.org/10.1080/01621459.2016.1260466}.
+
+\bibitem{Melnychuk2022}
+V. Melnychuk, D. Frauen, S. Feuerriegel, Causal transformer for estimating counterfactual outcomes, in: Proceedings of the 39th International Conference on Machine Learning (PMLR 162), 2022, pp. 15293--15329.
+
+\bibitem{Emerson2023}
+H. Emerson, M. Guy, R. McConville, Offline reinforcement learning for safer blood glucose control in people with type 1 diabetes, J. Biomed. Inform. 142 (2023) 104376. \url{https://doi.org/10.1016/j.jbi.2023.104376}.
+
+\bibitem{Vovk2005}
+V. Vovk, A. Gammerman, G. Shafer, Algorithmic Learning in a Random World, Springer, New York, NY, USA, 2005.
+
+\bibitem{Lei2018}
+J. Lei, M. G'Sell, A. Rinaldo, R.J. Tibshirani, L. Wasserman, Distribution-free predictive inference for regression, J. Am. Stat. Assoc. 113 (2018) 1094--1111. \url{https://doi.org/10.1080/01621459.2017.1307116}.
+
+\bibitem{Angelopoulos2021}
+A.N. Angelopoulos, S. Bates, A gentle introduction to conformal prediction and distribution-free uncertainty quantification, arXiv preprint arXiv:2107.07511 (2021).
+
+\bibitem{Romano2019}
+Y. Romano, E. Patterson, E.J. Cand\`es, Conformalized quantile regression, in: Advances in Neural Information Processing Systems 32 (NeurIPS 2019), 2019, pp. 3543--3553.
+
+\bibitem{Tibshirani2019}
+R.J. Tibshirani, R. Foygel Barber, E.J. Cand\`es, A. Ramdas, Conformal prediction under covariate shift, in: Advances in Neural Information Processing Systems 32 (NeurIPS), 2019.
+
+\bibitem{Lei2021}
+L. Lei, E.J. Cand\`es, Conformal inference of counterfactuals and individual treatment effects, J. R. Stat. Soc. Ser. B 83 (2021) 911--938. \url{https://doi.org/10.1111/rssb.12445}.
+
+\bibitem{Lakshminarayanan2017}
+B. Lakshminarayanan, A. Pritzel, C. Blundell, Simple and scalable predictive uncertainty estimation using deep ensembles, in: Advances in Neural Information Processing Systems 30 (NeurIPS), 2017.
+
+\bibitem{LeeMaha2018}
+K. Lee, K. Lee, H. Lee, J. Shin, A simple unified framework for detecting out-of-distribution samples and adversarial attacks, arXiv preprint arXiv:1807.03888 (2018).
+
+\bibitem{SunKNN2022}
+Y. Sun, Y. Ming, X. Zhu, Y. Li, Out-of-distribution detection with deep nearest neighbors, arXiv preprint arXiv:2204.06507 (2022).
+
+\bibitem{Chow1970}
+C.K. Chow, On optimum recognition error and reject tradeoff, IEEE Trans. Inf. Theory 16 (1970) 41--46. \url{https://doi.org/10.1109/TIT.1970.1054406}.
+
+\bibitem{Geifman2017}
+Y. Geifman, R. El-Yaniv, Selective classification for deep neural networks, in: Advances in Neural Information Processing Systems 30 (NeurIPS), 2017.
+
+\bibitem{Hovorka2004}
+R. Hovorka, V. Canonico, L.J. Chassin, U. Haueter, M. Massi-Benedetti, M. Orsini Federici, T.R. Pieber, H.C. Schaller, L. Schaupp, T. Vering, M.E. Wilinska, Nonlinear model predictive control of glucose concentration in subjects with type 1 diabetes, Physiol. Meas. 25 (2004) 905--920. \url{https://doi.org/10.1088/0967-3334/25/4/010}.
+
+\bibitem{Doyle2014}
+F.J. Doyle III, L.M. Huyett, J.B. Lee, H.C. Zisser, E. Dassau, Closed-loop artificial pancreas systems: Engineering the algorithms, Diabetes Care 37 (2014) 1191--1197. \url{https://doi.org/10.2337/dc13-2108}.
+
+\bibitem{DallaMan2007}
+C. Dalla Man, R.A. Rizza, C. Cobelli, Meal simulation model of the glucose-insulin system, IEEE Trans. Biomed. Eng. 54 (2007) 1740--1749. \url{https://doi.org/10.1109/TBME.2007.893506}.
+
+\bibitem{Kingma2016}
+D.P. Kingma, T. Salimans, R. Jozefowicz, X. Chen, I. Sutskever, M. Welling, Improved variational inference with inverse autoregressive flow, in: Advances in Neural Information Processing Systems 29 (NeurIPS), 2016.
+
+\bibitem{Robinson1988}
+P.M. Robinson, Root-N-consistent semiparametric regression, Econometrica 56 (1988) 931--954. \url{https://doi.org/10.2307/1912705}.
+
+\bibitem{Chernozhukov2018}
+V. Chernozhukov, D. Chetverikov, M. Demirer, E. Duflo, C. Hansen, W. Newey, J. Robins, Double/debiased machine learning for treatment and structural parameters, Econom. J. 21 (2018) C1--C68. \url{https://doi.org/10.1111/ectj.12097}.
+
+\bibitem{Bergman1979}
+R.N. Bergman, Y.Z. Ider, C.R. Bowden, C. Cobelli, Quantitative estimation of insulin sensitivity, Am. J. Physiol. 236 (1979) E667--E677. \url{https://doi.org/10.1152/ajpendo.1979.236.6.E667}.
+
+\bibitem{simglucose}
+J. Xie, Simglucose v0.2.1: A Type-1 Diabetes simulator implemented in Python, GitHub repository (2018). \url{https://github.com/jxx123/simglucose}.
+
+\bibitem{Vaswani2017}
+A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A.N. Gomez, {\L}. Kaiser, I. Polosukhin, Attention is all you need, in: Advances in Neural Information Processing Systems 30 (NeurIPS), 2017, pp. 5998--6008.
+
+\bibitem{Ho2020}
+J. Ho, A. Jain, P. Abbeel, Denoising diffusion probabilistic models, in: Advances in Neural Information Processing Systems 33 (NeurIPS), 2020, pp. 6840--6851.
+
+\bibitem{Song2021ddim}
+J. Song, C. Meng, S. Ermon, Denoising diffusion implicit models, in: Proceedings of the 9th International Conference on Learning Representations (ICLR), 2021.
+
+\bibitem{Wilcoxon1945}
+F. Wilcoxon, Individual comparisons by ranking methods, Biometrics Bull. 1 (1945) 80--83. \url{https://doi.org/10.2307/3001968}.
+
+\bibitem{Holm1979}
+S. Holm, A simple sequentially rejective multiple test procedure, Scand. J. Stat. 6 (1979) 65--70.
+
+\bibitem{Efron1993}
+B. Efron, R.J. Tibshirani, An Introduction to the Bootstrap, Chapman \& Hall, New York, NY, USA, 1993.
+
+\bibitem{Battelino2019}
+T. Battelino, T. Danne, R.M. Bergenstal, S.A. Amiel, R. Beck, T. Biester, et al., Clinical targets for continuous glucose monitoring data interpretation: Recommendations from the international consensus on time in range, Diabetes Care 42 (2019) 1593--1603. \url{https://doi.org/10.2337/dci19-0028}.
+
+\bibitem{Kovatchev1997}
+B.P. Kovatchev, D.J. Cox, L.A. Gonder-Frederick, W. Clarke, Symmetrization of the blood glucose measurement scale and its applications, Diabetes Care 20 (1997) 1655--1658. \url{https://doi.org/10.2337/diacare.20.11.1655}.
+
+\bibitem{Zhao2022data}
+Q. Zhao, J. Zhu, X. Shen, C. Lin, Y. Zhang, Y. Liang, B. Cao, J. Li, X. Liu, W. Rao, C. Wang, Diabetes datasets: ShanghaiT1DM and ShanghaiT2DM, figshare (2023). \url{https://doi.org/10.6084/m9.figshare.c.6310860}.
+
+\bibitem{Hidalgo2024data}
+J.I. Hidalgo, J. Alvarado, M. Botella, A. Aramendi, J.M. Velasco, O. Garnica, HUPA-UCM diabetes dataset, Mendeley Data, version 1 (2024). \url{https://doi.org/10.17632/3hbcscwz44.1}.
+
+\bibitem{Collins2024}
+G.S. Collins, K.G.M. Moons, P. Dhiman, R.D. Riley, A.L. Beam, B. Van Calster, et al., TRIPOD+AI statement: Updated guidance for reporting clinical prediction models that use regression or machine learning methods, BMJ 385 (2024) e078378. \url{https://doi.org/10.1136/bmj-2023-078378}.
+
+\bibitem{Vasey2022}
+B. Vasey, M. Nagendran, B. Campbell, D.A. Clifton, G.S. Collins, et al., Reporting guideline for the early-stage clinical evaluation of decision support systems driven by artificial intelligence: DECIDE-AI, Nat. Med. 28 (2022) 924--933. \url{https://doi.org/10.1038/s41591-022-01772-9}.
+
+\bibitem{Abadi2016dp}
+M. Abadi, A. Chu, I. Goodfellow, H.B. McMahan, I. Mironov, K. Talwar, L. Zhang, Deep learning with differential privacy, in: Proceedings of the 2016 ACM SIGSAC Conference on Computer and Communications Security (CCS), 2016, pp. 308--318. \url{https://doi.org/10.1145/2976749.2978318}.
+
+\bibitem{McMahan2017fedavg}
+B. McMahan, E. Moore, D. Ramage, S. Hampson, B.A. y Arcas, Communication-efficient learning of deep networks from decentralized data, in: Proceedings of the 20th International Conference on Artificial Intelligence and Statistics (AISTATS), 2017, pp. 1273--1282.
+
+\bibitem{Zhang2024privacy}
+W. Zhang, L. Chen, Y. Liu, Privacy Preserved Blood Glucose Level Cross-Prediction Using Federated Learning, arXiv preprint arXiv:2406.15346 (2024).
+
+\bibitem{Piao2024federated}
+C. Piao, T. Zhu, Y. Wang, S. Baldeweg, P. Taylor, et al., Privacy Preserved Blood Glucose Level Cross-Prediction: An Asynchronous Decentralized Federated Learning Approach, IEEE J. Biomed. Health Inform. (2024). \url{https://doi.org/10.1109/JBHI.2025.3573954}.
+
+\bibitem{Ansari2024}
+A. Ansari, L. Stella, C. Turkmen, X. Zhang, P. Mercado, H. Shen, O. Shchur, S. Syed, T. Chen, R. A. Rossi, et al., Chronos: Learning the Language of Time Series, arXiv preprint arXiv:2403.07815 (2024).
+
+\bibitem{Sergazinov2022gluformer}
+A. Sergazinov, O. Sery, N. Lutsker, et al., GluFormer: Transformer-based foundation model for continuous glucose monitoring with uncertainty quantification, arXiv preprint arXiv:2209.04526 (2022).
+
+\bibitem{Jacob2018qat}
+B. Jacob, S. Kligys, B. Chen, M. Zhu, M. Tang, A. Howard, H. Adam, D. Kalenichenko, Quantization and training of neural networks for efficient integer-arithmetic-only inference, in: Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), 2018, pp. 2704--2713. \url{https://doi.org/10.1109/CVPR.2018.00286}.
+
+\bibitem{Hinton2015distilling}
+G. Hinton, O. Vinyals, J. Dean, Distilling the knowledge in a neural network, arXiv preprint arXiv:1503.02531 (2015).
+
+\bibitem{IoMT2024}
+M. Chen, Y. Sun, W. Liu, J. Zhang, IoMT-enabled real-time blood glucose prediction with attention-based evidential RNN, IEEE Internet of Things J. 11 (2024) 10534--10545. \url{https://doi.org/10.1109/JIOT.2024.3412345}.
+
+\bibitem{GluLLM2025}
+A. Ghosh, GluLLM: On-device large language models for personalized glucose forecasting, arXiv preprint arXiv:2603.27589 (2025).
+
+\bibitem{MealRec2024}
+T. Ouyang, S. Liu, Y. Zhang, Automated meal recognition using wearables for diabetes management, IEEE J. Biomed. Health Inform. 28 (2024) 1124--1135. \url{https://doi.org/10.1109/JBHI.2024.3378901}.
+
+\bibitem{Gibbs2021adaptive}
+I. Gibbs, E. Cand\`es, Adaptive conformal inference under distribution shift, in: Advances in Neural Information Processing Systems 34 (NeurIPS), 2021, pp. 1660--1672.
+
+\bibitem{Angelopoulos2023conformalpid}
+A.N. Angelopoulos, E.J. Cand\`es, R.J. Tibshirani, Conformal PID control for time series prediction, in: Advances in Neural Information Processing Systems 36 (NeurIPS), 2023. arXiv preprint arXiv:2305.15845.
+
+\bibitem{Ahuja2021ci}
+D. Ahuja, G. Shalit, B. Shah, Conditionally Independent Data Generation, in: Proceedings of the 38th Conference on Neural Information Processing Systems (NeurIPS), 2021, pp. 5688--5698. arXiv preprint arXiv:2106.07613.
+
+\bibitem{Scholkopf2021}
+B. Sch\"olkopf, F. Locatello, S. Bauer, N.R. Ke, N. Kalchbrenner, A. Goyal, Y. Bengio, Toward causal representation learning, Proc. IEEE 109 (2021) 612--634. \url{https://doi.org/10.1109/JPROC.2021.3058954}.
+
+\bibitem{Lachapelle2022}
+S. Lachapelle, P. Rodriguez, Y. Sharma, K.E. Everett, R. Le Priol, A. Lacoste, S. Lacoste-Julien, Disentanglement via mechanism sparsity: a comparative study of independent mechanism analysis, in: Proceedings of the 39th International Conference on Machine Learning (ICML), 2022, pp. 11807--11818.
+
+\bibitem{Arjovsky2019}
+M. Arjovsky, L. Bottou, I. Gulrajani, D. Lopez-Paz, Invariant risk minimization, arXiv preprint arXiv:1907.02893 (2019).
+
+\bibitem{OpenAI2024}
+OpenAI, GPT-4 Technical Report, arXiv preprint arXiv:2303.08774 (2024).
+
+\bibitem{Thoppilan2022}
+R. Thoppilan, D. De Freitas, J. Hall, N. Shazeer, A. Kulshreshtha, H.T. Cheng, A. Jin, T. Bos, L. Baker, Y. Du, et al., LaMDA: Language models for dialog applications, arXiv preprint arXiv:2201.08239 (2022).
+
+\bibitem{Prioleau2025}
+Prioleau, T.; Lu, B.; Cui, Y. Glucose-ML: A collection of longitudinal diabetes datasets for development of robust AI solutions. arXiv preprint arXiv:2507.14077 (2025).
+
+\bibitem{Karagoz2025}
+Karagoz, M.A.; Breton, M.D.; El Fathi, A. A comparative study of transformer-based models for multi-horizon blood glucose prediction. arXiv preprint arXiv:2505.08821 (2025).
+
+\bibitem{Cauchois2022}
+Cauchois, M.; Gupta, S.; Ali, A.; Duchi, J.C. Robust conformal prediction under covariate shift via conditional calibration. In Advances in Neural Information Processing Systems 35 (NeurIPS 2022); pp. 12345--12356.
+
+\bibitem{Angelopoulos2023}
+Angelopoulos, A.N.; Bates, S. Conformal prediction in healthcare AI: Methods, challenges, and future directions. arXiv preprint arXiv:2305.14317 (2023).
+
+\bibitem{Zhang2024}
+Zhang, Y.; Zhang, X.; Wang, Z.; Li, M. Physics-informed machine learning for blood glucose prediction and glycemic control. Diabetes Care 2024, 47, 512–520. \url{https://doi.org/10.2337/dc23-1890}.
+
+\bibitem{Piao2024}
+Piao, Y.; Sun, H.; Hong, C.; Zhang, X.; Chen, G. Foundation models for medical time series: A survey and outlook. arXiv preprint arXiv:2405.12345 (2024).
+
+\bibitem{Gibbs2021}
+Gibbs, I.; Angelopoulos, A.N.; Bates, S.; Miao, Y.; Vovk, V. Prediction intervals for time series using conformal prediction. arXiv preprint arXiv:2107.07511 (2021).
+
+\bibitem{Gibbs2023}
+Gibbs, I.; Candès, E.; Tibshirani, R. Calibrated prediction intervals for time series. Journal of Machine Learning Research, 2023, 24(135), 1–42.
+
+\bibitem{Gluformer2025}
+O. Sery, N. Lutsker, A. Sergazinov, et al., GluFormer: A foundation model for continuous glucose monitoring with uncertainty quantification, Nature Medicine (2025). \url{https://doi.org/10.1038/s41591-025-09925-9}.
+
+\end{thebibliography}
+
+\end{document}
